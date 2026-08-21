@@ -129,97 +129,115 @@ flowchart LR
 
 ```
 .
-├── Dockerfile
-├── compose.yaml
+├── .dockerignore
 ├── .env.example
-├── requirements.txt
+├── .gitignore
+├── .pre-commit-config.yaml
+├── .python-version
+├── Dockerfile
 ├── README.Docker.md
 ├── README.md
-├── docs/
+├── compose.yaml
+├── pyproject.toml
+├── requirements.txt
+├── uv.lock
 ├── alembic/
+│   ├── README
+│   ├── env.py
+│   ├── script.py.mako
+│   └── versions/
+│       ├── 208e129e898b_initial_migration_with_user_table.py
+│       ├── 8de352645356_add_user_llm_cache_table.py
+│       ├── d39367971af1_update_user_id_as_fk_from_user_table.py
+│       └── e179b863934f_create_user_table.py
+├── alembic.ini
+├── docs/
+│   ├── api-reference.md
+│   └── postgresql_from_wsl.MD
 ├── src/
-│   ├── __init__.py                    # package marker
+│   ├── __init__.py
 │   ├── api/
-│   │   ├── __init__.py                # API package init
-│   │   ├── main.py                    # FastAPI app entrypoint
+│   │   ├── __init__.py
+│   │   ├── main.py
 │   │   └── routes/
-│   │       ├── __init__.py            # route package init
-│   │       ├── ai.py                  # /ai/query route
-│   │       ├── chat.py                # /chat route
-│   │       ├── data.py                # upload PDF/web data routes
-│   │       └── user.py                # auth and user routes
+│   │       ├── __init__.py
+│   │       ├── ai.py
+│   │       ├── chat.py
+│   │       ├── data.py
+│   │       └── user.py
 │   ├── core/
-│   │   ├── __init__.py                # core package init
-│   │   ├── cache.py                   # LLM cache logic
-│   │   ├── constants.py               # environment / connection settings
-│   │   ├── config.py                  # FastAPI lifespan / startup config
-│   │   ├── database.py                # SQLAlchemy engine + session
-│   │   ├── jwt.py                     # JWT create/verify helpers
-│   │   ├── jwt_utility.py             # auth dependency helpers
-│   │   ├── log.py                     # logger setup
-│   │   ├── prompts.py                 # prompt templates / system prompts
-│   │   └── utility.py                 # shared utility helpers
+│   │   ├── __init__.py
+│   │   ├── cache.py
+│   │   ├── config.py
+│   │   ├── constants.py
+│   │   ├── database.py
+│   │   ├── jwt.py
+│   │   ├── jwt_utility.py
+│   │   ├── log.py
+│   │   ├── prompts.py
+│   │   └── utility.py
 │   ├── design_patterns/
-│   │   └── singleton.py               # singleton metaclass implementation
+│   │   └── singleton.py
 │   ├── exceptions/
-│   │   ├── __init__.py                # exception package init
-│   │   ├── base.py                    # app base exception types
-│   │   └── database.py                # database exception types
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   └── database.py
 │   ├── factory/
-│   │   ├── __init__.py                # factory package init
-│   │   ├── agent_factory.py           # create LLM agent instances
-│   │   ├── ai_service_factory.py      # instantiate AI services
-│   │   ├── embedding_factory.py       # create embedding clients
-│   │   └── vector_factory.py          # create vector store clients
+│   │   ├── __init__.py
+│   │   ├── abstract_factory.py
+│   │   ├── ollama_factory.py
+│   │   └── open_ai_factory.py
 │   ├── interface/
-│   │   ├── __init__.py                # interface package init
-│   │   ├── ai_service.py              # AI service interface
-│   │   ├── cache_repo.py              # cache repository interface
-│   │   ├── cache_service.py           # cache service interface
-│   │   ├── data_repo.py               # data repository interface
-│   │   ├── data_service.py            # data service interface
-│   │   ├── user_repo.py               # user repository interface
-│   │   └── user_service.py            # user service interface
+│   │   ├── __init__.py
+│   │   ├── ai_service.py
+│   │   ├── cache_repo.py
+│   │   ├── cache_service.py
+│   │   ├── data_repo.py
+│   │   ├── data_service.py
+│   │   ├── user_repo.py
+│   │   └── user_service.py
 │   ├── models/
-│   │   ├── __init__.py                # models package init
-│   │   ├── base.py                    # SQLAlchemy base class
-│   │   ├── cache.py                   # cache ORM model
-│   │   └── user.py                    # user ORM model
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   ├── cache.py
+│   │   └── user.py
 │   ├── repository/
-│   │   ├── cache_repo.py              # cache DB CRUD operations
-│   │   ├── data_repo.py               # embedding/data DB operations
-│   │   ├── user_repo.py               # user DB operations
-│   │   └── utility.py                 # repository helper utilities
+│   │   ├── cache_repo.py
+│   │   ├── data_repo.py
+│   │   ├── user_repo.py
+│   │   └── utility.py
 │   ├── schema/
-│   │   ├── __init__.py                # schema package init
-│   │   ├── ai.py                      # request schemas for AI endpoints
-│   │   ├── response.py                # API response schemas
-│   │   ├── token.py                   # JWT token payload schema
-│   │   └── user.py                    # auth request/response schemas
+│   │   ├── __init__.py
+│   │   ├── ai.py
+│   │   ├── response.py
+│   │   ├── token.py
+│   │   └── user.py
 │   └── services/
-│       ├── ai_utility.py              # RAG orchestration and LLM logic
-│       ├── base_ai_service.py         # base AI service class
-│       ├── cache_service.py           # cache service implementation
-│       ├── data_service.py            # document ingestion service
-│       ├── data_utility.py            # PDF / web content utilities
-│       ├── local_ai_service.py        # local Ollama LLM support
-│       ├── openai_service.py          # OpenAI integration
-│       └── user_service.py            # user business logic
-└── tests/
-    ├── __init__.py
-    ├── conftest.py                    # pytest fixtures and setup
-    ├── api/
-    │   ├── __init__.py
-    │   ├── test_ai_routes.py           # AI endpoint tests
-    │   ├── test_chat_routes.py         # chat endpoint tests
-    │   ├── test_data_routes.py         # data endpoint tests
-    │   └── test_user_routes.py         # auth endpoint tests
-    └── core/
-        ├── __init__.py
-        ├── test_caching.py            # cache logic tests
-        ├── test_database_utility.py    # DB utility tests
-        ├── test_jwt.py                # JWT tests
-        └── test_utility.py            # helper utility tests
+│       ├── ai_utility.py
+│       ├── base_ai_service.py
+│       ├── cache_service.py
+│       ├── data_service.py
+│       ├── data_utility.py
+│       ├── local_ai_service.py
+│       ├── openai_service.py
+│       └── user_service.py
+├── tests/
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── pytest.ini
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── test_ai_routes.py
+│   │   ├── test_chat_routes.py
+│   │   ├── test_data_routes.py
+│   │   └── test_user_routes.py
+│   └── core/
+│       ├── __init__.py
+│       ├── test_caching.py
+│       ├── test_database_utility.py
+│       ├── test_jwt.py
+│       └── test_utility.py
+└── .git/
 ```
 
 ---
