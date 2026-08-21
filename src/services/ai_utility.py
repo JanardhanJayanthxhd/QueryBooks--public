@@ -5,11 +5,9 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda
-from src.core.constants import HISTORY, MODEL_COST_PER_MILLION_TOKENS
+from src.core.constants import CONNECTION, HISTORY, MODEL_COST_PER_MILLION_TOKENS
 from src.core.log import logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
-from src.factory.agent_factory import get_agent
-from src.factory.vector_factory import get_vector_store
 
 
 def update_history(result: str, query: str):
@@ -37,7 +35,11 @@ def get_contextualize_rag_chain():
         as input and outputs the reformulated questionstring.
     """
     logger.info("invoked contextualize rag")
-    chain = CONTEXTUALIZE_PROMPT | get_agent() | StrOutputParser()
+    from src.factory import get_provider_factory
+
+    chain = (
+        CONTEXTUALIZE_PROMPT | get_provider_factory().create_llm() | StrOutputParser()
+    )
     return chain
 
 
@@ -51,6 +53,8 @@ def get_conversational_rag_chain():
         A LangChain Runnable (LCEL chain) that accepts a dictionary with 'question' and
         'chat_history' and returns the final AIMessage response.
     """
+    from src.factory import get_provider_factory
+
     logger.info("invoked conversational rag")
     chain = (
         {
@@ -60,7 +64,7 @@ def get_conversational_rag_chain():
             "user_id": lambda x: x["user_id"],
         }
         | QA_PROMPT
-        | get_agent()
+        | get_provider_factory().create_llm()
     )
     return chain
 
@@ -109,6 +113,8 @@ def contextualized_retrival(input_dict) -> list[Document]:
     Returns:
         A list of Document objects retrieved from the global RETRIEVER.
     """
+    from src.factory import get_provider_factory
+
     logger.info(f"context dict: {input_dict}")
     chat_history = input_dict.get("chat_history", [])
     logger.info(f"Chat history: {chat_history}")
@@ -125,8 +131,12 @@ def contextualized_retrival(input_dict) -> list[Document]:
         reformulated_question = question
         logger.info(f"non reformulated question: {reformulated_question}")
 
-    docs = get_vector_store().similarity_search(
-        query=reformulated_question, k=10, filter={"user_id": user_id}
+    docs = (
+        get_provider_factory()
+        .create_vector_store(connection=CONNECTION)
+        .similarity_search(
+            query=reformulated_question, k=10, filter={"user_id": user_id}
+        )
     )
 
     pretty_print_documents(docs=docs)

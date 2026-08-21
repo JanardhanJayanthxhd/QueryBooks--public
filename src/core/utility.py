@@ -10,8 +10,14 @@ logger = get_logger(__name__)
 
 
 def clean_llm_output(text: str) -> str:
-    """Removes Markdown bold markers and cleans up all extraneous whitespace
-    and special characters."""
+    """Consolidate whitespaces and strip markdown remnants from text.
+
+    Args:
+        text (str): The raw string output from the LLM.
+
+    Returns:
+        str: The cleaned and normalized string.
+    """
     cleaned_text = re.sub(r"\*\*", "", text)
     cleaned_text = re.sub(r"\s+", " ", cleaned_text).strip()
     cleaned_text = cleaned_text.replace("*", "").replace("_", "").replace("\\", "")
@@ -21,8 +27,11 @@ def clean_llm_output(text: str) -> str:
 
 @dataclass
 class CacheDetails:
-    """
-    Basic cache details used in src.core.cache's functions
+    """Structures standard metadata required for database caching operations.
+
+    Attributes:
+        user_id (int): The unique identifier of the requesting user.
+        question (str): The user's query text payload.
     """
 
     user_id: int
@@ -50,30 +59,32 @@ pwt_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:
-    """
-    Hash a plain text password using Argon2.
-    Each call generates a unique hash due to random salt.
+    """Securely hash a plain text password using Argon2.
+
+    Applies a memory-hard password hashing algorithm along with random salt
+    to produce a secure hash suitable for storage.
 
     Args:
-        password: plain text password
+        password (str): The raw plain text password.
 
     Returns:
-        str: hashed password with embedded salt
+        str: The encoded hash string encompassing the salt and derivation parameters.
     """
     return pwt_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """
-    Verifies if plain text password matches the stored hash.
-    The hash contains the salt, so verification extracts it automatically.
+    """Validate a plain text password against an established Argon2 hash.
+
+    Utilizes the configured passlib CryptContext to perform constant-time
+    verification.
 
     Args:
-        plain_password: plain text password from user
-        hashed_password: hashed password from database
+        plain_password (str): The raw password to verify.
+        hashed_password (str): The existing secure hash from the database.
 
     Returns:
-        bool: True if passwords match, False otherwise
+        bool: True if the verification succeeds, False otherwise.
     """
     return pwt_context.verify(plain_password, hashed_password)
 

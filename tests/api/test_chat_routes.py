@@ -11,7 +11,7 @@ class TestChatEndpoint:
         """Test successful chat query with RAG"""
         from src.api.main import app
         from src.api.routes.chat import get_cache_service
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_cache_svc = MagicMock()
         mock_cache_svc.get_cached_response.return_value = None
@@ -38,7 +38,7 @@ class TestChatEndpoint:
         """Test chat query returns cached response"""
         from src.api.main import app
         from src.api.routes.chat import get_cache_service
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         cached_response = "This is a cached response"
         mock_cache_svc = MagicMock()
@@ -74,7 +74,7 @@ class TestChatEndpoint:
         """Test chat query when AI service fails"""
         from src.api.main import app
         from src.api.routes.chat import get_cache_service
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_cache_svc = MagicMock()
         mock_cache_svc.get_cached_response.return_value = None
@@ -94,7 +94,7 @@ class TestChatEndpoint:
         """Test that successful query saves to cache"""
         from src.api.main import app
         from src.api.routes.chat import get_cache_service
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_cache_svc = MagicMock()
         mock_cache_svc.get_cached_response.return_value = None
@@ -115,7 +115,7 @@ class TestChatEndpoint:
         """Test chat query with long document context"""
         from src.api.main import app
         from src.api.routes.chat import get_cache_service
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_cache_svc = MagicMock()
         mock_cache_svc.get_cached_response.return_value = None
@@ -141,8 +141,8 @@ class TestChatEndpoint:
 class TestRAGChainFunctions:
     """Tests for RAG chain utility functions"""
 
-    @patch("src.services.ai_utility.get_vector_store")
-    def test_contextualized_retrieval_without_history(self, mock_vector_store):
+    @patch("src.factory.get_provider_factory")
+    def test_contextualized_retrieval_without_history(self, mock_get_factory):
         """Test document retrieval without chat history"""
         from src.services.ai_utility import contextualized_retrival
 
@@ -155,7 +155,7 @@ class TestRAGChainFunctions:
 
         mock_store = MagicMock()
         mock_store.similarity_search = MagicMock(return_value=mock_docs)
-        mock_vector_store.return_value = mock_store
+        mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         input_dict = {"question": "What is this?", "chat_history": [], "user_id": 1}
 
@@ -167,9 +167,9 @@ class TestRAGChainFunctions:
         mock_store.similarity_search.assert_called_once()
 
     @patch("src.services.ai_utility.get_contextualize_rag_chain")
-    @patch("src.services.ai_utility.get_vector_store")
+    @patch("src.factory.get_provider_factory")
     def test_contextualized_retrieval_with_history(
-        self, mock_vector_store, mock_contextualize_chain
+        self, mock_get_factory, mock_contextualize_chain
     ):
         """Test document retrieval with chat history reformulates question"""
         from langchain_core.messages import AIMessage, HumanMessage
@@ -179,7 +179,7 @@ class TestRAGChainFunctions:
 
         mock_store = MagicMock()
         mock_store.similarity_search = MagicMock(return_value=mock_docs)
-        mock_vector_store.return_value = mock_store
+        mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         mock_chain = MagicMock()
         mock_chain.invoke = MagicMock(return_value="Reformulated question")
@@ -235,8 +235,8 @@ class TestRAGChainFunctions:
         assert "Unknown Title" in formatted
         assert "Content without title" in formatted
 
-    @patch("src.services.ai_utility.get_vector_store")
-    def test_contextualized_retrieval_user_filter(self, mock_vector_store):
+    @patch("src.factory.get_provider_factory")
+    def test_contextualized_retrieval_user_filter(self, mock_get_factory):
         """Test that retrieval filters by user_id"""
         from src.services.ai_utility import contextualized_retrival
 
@@ -244,7 +244,7 @@ class TestRAGChainFunctions:
 
         mock_store = MagicMock()
         mock_store.similarity_search = MagicMock(return_value=mock_docs)
-        mock_vector_store.return_value = mock_store
+        mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         input_dict = {"question": "My documents", "chat_history": [], "user_id": 123}
 

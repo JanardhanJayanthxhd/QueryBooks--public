@@ -13,7 +13,7 @@ os.environ.setdefault("OPENAI_EMBEDDING_MODEL", "text-embedding-large-3")
 os.environ.setdefault("OLLAMA_MODEL", "mistral:7b")
 os.environ.setdefault("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text:latest")
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,9 +32,9 @@ def test_db_engine():
         poolclass=StaticPool,
     )
 
-    from src.models.base import Base
-    import src.models.user  # noqa: F401
     import src.models.cache  # noqa: F401
+    import src.models.user  # noqa: F401
+    from src.models.base import Base
 
     Base.metadata.create_all(bind=engine)
     yield engine

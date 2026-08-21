@@ -10,7 +10,18 @@ from src.services.data_utility import (
 
 
 class DataService(AbstractDataService):
+    """Business logic service for ingesting unstructured text sources.
+
+    Coordinates between loaders (Web, PDF) and the Database layer to format,
+    clean, embed, and store distinct document components.
+    """
+
     def __init__(self, repo: AbstractDataRepo) -> None:
+        """Initialize the DataService with the required data repository.
+
+        Args:
+            repo (AbstractDataRepo): The abstract repository interface for data storage.
+        """
         self.repo = repo
 
     def add_web_content_as_embedding(self, url: str, user_id: int) -> str:
@@ -22,8 +33,8 @@ class DataService(AbstractDataService):
         and saves them to the PGVector store.
 
         Args:
-            url: The full URL of the web page to be processed.
-            user_id: id for currently logged in user from db
+            url (str): The full URL of the web page to be processed.
+            user_id (int): ID for currently logged in user from DB.
 
         Returns:
             A status message indicating if the URL was already present or successfully added.
@@ -50,12 +61,12 @@ class DataService(AbstractDataService):
         """Checks if a file already exists in the vector store and, if not, processes
         the file contents, chunks the text, creates embeddings, and adds them to the database.
 
-              Args:
-                  contents: The raw binary data (Bytes) of the PDF file.
-                  filename: The name of the file, used as the unique identifier and source metadata.
-                  current_user_id: id for currently logged in user from db
+        Args:
+            content (bytes): The raw binary data (Bytes) of the PDF file.
+            filename (str): The name of the file, used as the unique identifier and source metadata.
+            user_id (int): ID for currently logged in user from DB.
 
-              Returns:
+        Returns:
                   A string message indicating whether the file was successfully added or
                   if it already existed.
         """

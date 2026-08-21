@@ -5,6 +5,7 @@ from typing import Literal, Self
 from dotenv import load_dotenv
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
+
 from src.design_patterns.singleton import Singleton
 
 load_dotenv(dotenv_path=Path(__file__).parent.parent.parent / ".env")
@@ -17,6 +18,21 @@ class ResponseType(Enum):
 
 
 class Settings(BaseSettings, metaclass=Singleton):
+    """Application global configuration settings.
+
+    Responsible for reading environment variables from `.env` and presenting them
+    in a typed, structured, and validated form. Applies Singleton pattern to prevent
+    multiple parsing overheads.
+
+    Attributes:
+        LLM_NAME (str | None): Auto-resolving name for the active LLM.
+        POSTGRESQL_DB_NAME (str): Name of the Postgres database.
+        POSTGRESQL_PORT (str): Port connecting the Postgres server.
+        POSTGRESQL_PWD (str): Secret password for the database context.
+        POSTGRESQL_HOST (str): Host identifier for the database.
+        JWT_SECRET_KEY (str): Safe signing key for token verification.
+        LLM_PROVIDER (Literal["openai", "ollama"]): System provider target.
+    """
     LLM_NAME: str | None = None
 
     # required
@@ -43,7 +59,7 @@ class Settings(BaseSettings, metaclass=Singleton):
         default="nomic-embed-text:latest", alias="OLLAMA_EMBEDDING_MODEL"
     )
     OLLAMA_BASE_URL: str | None = Field(
-        default='http://localhost:11434', alias="OLLAMA_BASE_URL"
+        default="http://localhost:11434", alias="OLLAMA_BASE_URL"
     )
 
     @model_validator(mode="after")
@@ -54,7 +70,7 @@ class Settings(BaseSettings, metaclass=Singleton):
                 for k in ["OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_EMBEDDING_MODEL"]
                 if not getattr(self, k)
             ]
-            self.LLM_NAME = self.OLLAMA_MODEL
+            self.LLM_NAME = self.OPENAI_MODEL
         elif self.LLM_PROVIDER == "ollama":
             missing = [
                 k
@@ -79,9 +95,7 @@ class Settings(BaseSettings, metaclass=Singleton):
 settings = Settings()
 
 # Defaults
-CONNECTION: str = (
-    f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
-)
+CONNECTION: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
 MODEL_COST_PER_MILLION_TOKENS: dict[str, dict[str, float]] = {
     "gpt-4o-mini": {"i": 0.15, "o": 0.60},
 }

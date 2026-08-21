@@ -15,6 +15,11 @@ logger = get_logger(__name__)
 
 
 def get_data_service() -> AbstractDataService:
+    """Dependency provider configuring isolated repository bounds for Document embeddings.
+
+    Returns:
+        AbstractDataService: Intermediary logic unit for file conversion requests.
+    """
     return DataService(repo=DataRepository())
 
 
@@ -24,22 +29,21 @@ async def upload_pdf_to_db(
     current_user: User = Depends(authenticate_user_from_token),
     data_service: AbstractUserService = Depends(get_data_service),
 ):
-    """
-    Uploads a PDF file and stores its content as embeddings in the vector database.
+    """Uploads a PDF file and stores its content as embeddings in the vector database.
 
     Only accepts files with a '.pdf' extension. Reads the file content and
-    calls the function to process and add the embeddings.
+    calls the service layer to process and add the embeddings.
 
     Args:
-        file: The uploaded file, expected to be a PDF.
+        file (UploadFile): The uploaded fastApi multi-part file, restricted to PDFs.
+        current_user (User, optional): Standardized injected payload describing User auth. Defaults to Depends(authenticate_user_from_token).
+        data_service (AbstractUserService, optional): Database orchestrator for chunking actions. Defaults to Depends(get_data_service).
 
     Returns:
-        A dictionary with the response status and a message containing the
-        database's response upon successful embedding addition.
+        APIResponse: Standardized response encapsulating DB insertion callback data.
 
     Raises:
-        HTTPException: If an error occurs during file reading or embedding
-                       generation, a 400 Bad Request is raised.
+        HTTPException: If an error occurs during file reading or embedding generation.
     """
 
     if not file.filename.endswith(".pdf"):
@@ -74,23 +78,21 @@ async def upload_blog_to_db(
     current_user: User = Depends(authenticate_user_from_token),
     data_service: AbstractDataService = Depends(get_data_service),
 ):
-    """
-    Fetches content from a specified URL (e.g., a blog) and stores it as
-    embeddings in the vector database.
+    """Fetches content from a specified URL (e.g., a blog) and stores it as embeddings in the vector database.
 
     The URL is extracted from the BlogLink schema and the web content is
     processed for embedding generation.
 
     Args:
-        blog_url: A BlogLink schema object containing the URL of the web content.
+        blog_url (WebLink): A schema object containing the URL of the web content.
+        current_user (User, optional): Injected standardized user details payload. Defaults to Depends(authenticate_user_from_token).
+        data_service (AbstractDataService, optional): Extracted ingestion DB mechanism object. Defaults to Depends(get_data_service).
 
     Returns:
-        A dictionary with the response status and a message containing the
-        database's response upon successful embedding addition.
+        APIResponse: Structured success payload relaying underlying system save confirmations.
 
     Raises:
-        HTTPException: If an error occurs during web content retrieval or
-                       embedding generation, a 400 Bad Request is raised.
+        HTTPException: If web content retrieval or vector processing fails heavily.
     """
     try:
         web_upload_result = data_service.add_web_content_as_embedding(

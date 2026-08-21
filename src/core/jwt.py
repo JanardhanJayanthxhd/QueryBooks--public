@@ -14,12 +14,15 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """
-    Creates a JWT token with user data
+    """Creates a JWT access token encoding the provided payload.
 
     Args:
-        data: user's data (eg: name, id)
-        expires_delta: token expiry time. Defaults to None.
+        data (dict): Dictionary representing user data (e.g., name, id).
+        expires_delta (Optional[timedelta], optional): Custom expiration duration.
+            Defaults to None.
+
+    Returns:
+        str: The securely encoded JWT string.
     """
     to_encode = data.copy()
 
@@ -31,15 +34,15 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 
 
 def get_expiration_time(expires_delta: Optional[timedelta]) -> datetime:
-    """
-    gets expiration time for jwt token,
-    calcualted based on param or set to 30 from current time
+    """Calculate the expiration datetime for a JWT token.
+
+    Dates are generated out based on provided deltas or a default interval.
 
     Args:
-        expires_delta: expiration duration for jwt
+        expires_delta (Optional[timedelta]): A customized token validity duration.
 
     Returns:
-        datetime: result jwt expiration timestamp
+        datetime: The calculated timestamp representing token expiry.
     """
     if expires_delta:
         return datetime.now() + expires_delta
@@ -48,17 +51,19 @@ def get_expiration_time(expires_delta: Optional[timedelta]) -> datetime:
 
 
 def decode_access_token(token: str) -> TokenData:
-    """
-    Decodes incoming jwt token
+    """Decode and validate an incoming JWT access token.
+
+    Validates signature integrity against secret key and checks the
+    current timestamp against token expiration.
 
     Args:
-        token: JWT token
+        token (str): The raw authorization HTTP bearer token string.
 
     Returns:
-        TokenData: pydantic model containing token details
+        TokenData: A Pydantic model containing extracted token details (email, id).
 
     Raises:
-        HTTPException: if invalid/expired token
+        HTTPException: If the token is invalid, tampered with, or expired (401 code).
     """
     try:
         payload: dict = jwt.decode(

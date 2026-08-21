@@ -7,10 +7,25 @@ from src.services.ai_utility import (
 
 
 class OpenAIService(BaseAIService):
+    """Concrete AI service instance targeting the OpenAI cloud platform via REST.
+
+    Overrides the usage tracking method to calculate specific financial token costs
+    associated with OpenAI usage properties.
+    """
+
     def __init__(self) -> None:
+        """Construct the OpenAI cloud service using predefined global constants."""
         super().__init__()
 
-    def _get_token_cost(self, usage_metadata: dict | None):
+    def _get_token_cost(self, usage_metadata: dict | None) -> str:
+        """Extract explicit OpenAI usage objects and calculate fractional dollar amounts.
+
+        Args:
+            usage_metadata (dict | None): The metadata payload appended to successful LLM queries.
+
+        Returns:
+            str: The computed financial string representing usage.
+        """
         try:
             token_cost = calculate_token_cost(
                 usage_metadata, model_name=settings.OPENAI_MODEL

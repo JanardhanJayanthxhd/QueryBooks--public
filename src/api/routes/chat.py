@@ -2,6 +2,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
 from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt_utility import authenticate_user_from_token
@@ -11,7 +12,7 @@ from src.core.utility import (
     clean_llm_output,
     get_elapsed_time_till_now_in_ms,
 )
-from src.factory.ai_service_factory import get_ai_service
+from src.factory import get_ai_service
 from src.interface.ai_service import AbstractAIService
 from src.interface.cache_service import AbstractCacheService
 from src.models.user import User
@@ -25,6 +26,14 @@ logger = get_logger(__name__)
 
 
 def get_cache_service(session: Session = Depends(get_db)) -> AbstractCacheService:
+    """Dependency provider for the caching service component.
+
+    Args:
+        session (Session, optional): The database session. Defaults to Depends(get_db).
+
+    Returns:
+        AbstractCacheService: An active service class enabling cache access.
+    """
     return CacheService(repo=CacheRepository(session=session))
 
 
@@ -35,23 +44,23 @@ async def search_from_db(
     cache_service: AbstractCacheService = Depends(get_cache_service),
     ai_service: AbstractAIService = Depends(get_ai_service),
 ):
-    """
-    Performs a query using a Conversational RAG chain against the vector database.
+    """Performs a query using a Conversational RAG chain against the vector database.
 
     The query is answered based on the documents stored in the database,
     maintaining conversational history. The chat history is updated after
     the response is generated. Calculates and returns the token cost.
 
     Args:
-        query: The user's query wrapped in a Query schema object.
+        query (Query): The user's query wrapped in a Pydantic Query schema object.
+        current_user (User, optional): Injected dependency extracting standard claims. Defaults to Depends(authenticate_user_from_token).
+        cache_service (AbstractCacheService, optional): Injected dependency enabling data cache. Defaults to Depends(get_cache_service).
+        ai_service (AbstractAIService, optional): Injected dependency handling inference execution. Defaults to Depends(get_ai_service).
 
     Returns:
-        A dictionary with the response status and a message containing the
-        cleaned AI's response and the calculated token cost.
+        APIResponse: Standardized fastApi layout holding the target AI text object and price.
 
     Raises:
-        HTTPException: If an error occurs during the RAG chain invocation,
-                       a 400 Bad Request is raised.
+        HTTPException: If an error occurs during the RAG chain invocation.
     """
     start_time: float = time.perf_counter()
     logger.info(f"CURRENT USER EMAIL: {current_user.email}")

@@ -139,9 +139,9 @@ class TestFileUpload:
 
     @patch("src.repository.data_repo.DataRepository.check_existing_hash")
     @patch("src.services.data_service.get_documents_from_file_content")
-    @patch("src.repository.data_repo.get_vector_store")
+    @patch("src.repository.data_repo.get_provider_factory")
     def test_add_file_as_embedding_success(
-        self, mock_vector_store, mock_get_docs, mock_check_hash
+        self, mock_get_factory, mock_get_docs, mock_check_hash
     ):
         """Test successful file embedding addition"""
         from src.repository.data_repo import DataRepository
@@ -152,7 +152,7 @@ class TestFileUpload:
         mock_get_docs.return_value = mock_docs
 
         mock_store = MagicMock()
-        mock_vector_store.return_value = mock_store
+        mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         repo = DataRepository()
         service = DataService(repo=repo)
@@ -224,9 +224,9 @@ class TestWebContentUpload:
 
     @patch("src.repository.data_repo.DataRepository.check_existing_hash")
     @patch("src.services.data_service.WebBaseLoader")
-    @patch("src.repository.data_repo.get_vector_store")
+    @patch("src.repository.data_repo.get_provider_factory")
     def test_add_web_content_success(
-        self, mock_vector_store, mock_web_loader, mock_check_hash
+        self, mock_get_factory, mock_web_loader, mock_check_hash
     ):
         """Test successful web content addition"""
         from src.repository.data_repo import DataRepository
@@ -240,7 +240,7 @@ class TestWebContentUpload:
         mock_web_loader.return_value = mock_loader_instance
 
         mock_store = MagicMock()
-        mock_vector_store.return_value = mock_store
+        mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         repo = DataRepository()
         service = DataService(repo=repo)

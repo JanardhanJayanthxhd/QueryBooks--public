@@ -15,6 +15,14 @@ logger = get_logger(__name__)
 
 
 def get_user_service(db: Session = Depends(get_db)) -> UserService:
+    """Dependency provider for the UserService.
+
+    Args:
+        db (Session, optional): The SQLAlchemy database session. Defaults to Depends(get_db).
+
+    Returns:
+        UserService: An instantiated service capable of handling user logic.
+    """
     return UserService(repo=UserRepository(session=db))
 
 
@@ -23,6 +31,18 @@ def register_user(
     user_create: UserCreate,
     user_service: AbstractUserService = Depends(get_user_service),
 ):
+    """Endpoint for creating a new user account.
+
+    Args:
+        user_create (UserCreate): The payload containing user registration details.
+        user_service (AbstractUserService, optional): Injected user service layer. Defaults to Depends(get_user_service).
+
+    Returns:
+        APIResponse: Standardized response indicating success and returning the created user details.
+
+    Raises:
+        HTTPException: If an internal database constraint or server error happens.
+    """
     try:
         created_user = user_service.register_user(user=user_create)
         return APIResponse(
@@ -48,6 +68,18 @@ def login_user(
     user_login: UserLogin,
     user_service: AbstractUserService = Depends(get_user_service),
 ):
+    """Endpoint to authenticate a user and generate a JWT.
+
+    Args:
+        user_login (UserLogin): The login payload containing credentials.
+        user_service (AbstractUserService, optional): Injected user service layer. Defaults to Depends(get_user_service).
+
+    Returns:
+        APIResponse: Standardized response encapsulating the generated JWT bearer token.
+
+    Raises:
+        HTTPException: If credentials fail verification or server error occurs.
+    """
     try:
         user = user_service.login_user(user=user_login)
         token = create_access_token(

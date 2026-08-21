@@ -16,16 +16,14 @@ def save_to_cache(
     llm: str = AIModels.GPT_4o_MINI.value,
     idx: int = 0,
 ):
-    """
-    Save response to cache.
+    """Save a generated LLM response to the database cache.
 
     Args:
-        db: Database session
-        user_id: User ID
-        question: User's question
-        response: LLM response to cache
-        llm: LLM model name
-        idx: Response index (default 0 for single responses)
+        session (Session): The active SQLAlchemy database session.
+        details (CacheDetails): The structured cache detailing user and prompt context.
+        response (str): The newly generated response to cache.
+        llm (str, optional): The name of the LLM provider/model used. Defaults to AIModels.GPT_4o_MINI.value.
+        idx (int, optional): The order index of the message. Defaults to 0.
     """
     existing = (
         session.db.query(UserLLMCache)
@@ -59,6 +57,16 @@ def save_to_cache(
 def get_cached_response(
     session: Session, details: CacheDetails, llm: str = AIModels.GPT_4o_MINI.value
 ) -> Optional[str]:
+    """Retrieve a previously cached response for a given prompt and user.
+
+    Args:
+        session (Session): The active SQLAlchemy database session.
+        details (CacheDetails): The caching parameters containing the user's prompt.
+        llm (str, optional): The LLM identifier. Defaults to AIModels.GPT_4o_MINI.value.
+
+    Returns:
+        Optional[str]: The parsed cached response string if found, otherwise None.
+    """
     cached = (
         session.db.query(UserLLMCache)
         .filter_by(user_id=details.user_id, prompt=details.question, llm=llm)

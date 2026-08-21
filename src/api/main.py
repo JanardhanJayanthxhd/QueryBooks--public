@@ -17,6 +17,15 @@ app.include_router(user.user)
 
 @app.exception_handler(BaseAppException)
 async def app_exception_handler(request: Request, exec: BaseAppException):
+    """Global exception handler converting BaseAppException derivatives into consistent HTTP JSON payloads.
+
+    Args:
+        request (Request): The incoming FastApi request object.
+        exec (BaseAppException): The caught application-specific exception.
+
+    Returns:
+        JSONResponse: An HTTP response populated with the exception's internal error code and message.
+    """
     return JSONResponse(
         status_code=exec.status_code,
         content={"error": exec.error_code, "message": exec.message},
@@ -25,6 +34,11 @@ async def app_exception_handler(request: Request, exec: BaseAppException):
 
 @app.get("/")
 async def hw():
+    """Health check endpoint to verify server status.
+
+    Returns:
+        dict: A simple static JSON greeting.
+    """
     logger.info("Hi from /!")
     return {"jello": "world"}
 

@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from src.core.utility import CacheDetails
 from src.models.cache import UserLLMCache
@@ -155,7 +155,7 @@ class TestCacheIntegration:
     ):
         """Test that second identical query uses cache"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.return_value = ("First response", "0.001")
@@ -183,7 +183,7 @@ class TestCacheIntegration:
         from src.api.main import app
         from src.core.jwt import create_access_token
         from src.core.utility import hash_password
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
         from src.models.user import User
 
         # Create two users

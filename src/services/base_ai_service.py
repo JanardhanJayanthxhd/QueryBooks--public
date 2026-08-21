@@ -1,7 +1,6 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 from src.core.constants import HISTORY
 from src.core.prompts import SYSTEM_PROMPT
-from src.factory.agent_factory import get_agent
 from src.interface.ai_service import AbstractAIService
 from src.services.ai_utility import (
     clean_llm_output,
@@ -45,7 +44,9 @@ class BaseAIService(AbstractAIService):
         pass
 
     def _get_agent(self):
-        return get_agent()
+        from src.factory import get_provider_factory
+
+        return get_provider_factory().create_llm()
 
     def _append_user_query_to_messages(self, user_query: str):
         self.__messages.append(HumanMessage(user_query))

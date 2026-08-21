@@ -9,7 +9,7 @@ class TestAIQuery:
     def test_ai_query_success(self, client):
         """Test successful AI query"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_service = MagicMock()
         mock_service.interact = AsyncMock(
@@ -30,7 +30,7 @@ class TestAIQuery:
     def test_ai_query_with_markdown_cleanup(self, client):
         """Test that AI response markdown is cleaned"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_service = MagicMock()
         mock_service.interact = AsyncMock(
@@ -67,7 +67,7 @@ class TestAIQuery:
     def test_ai_query_agent_error(self, client):
         """Test AI query when agent raises error"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_service = MagicMock()
         mock_service.interact = AsyncMock(side_effect=Exception("OpenAI API error"))
@@ -82,7 +82,7 @@ class TestAIQuery:
     def test_ai_query_token_cost_calculation(self, client):
         """Test that token cost is included in response"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_service = MagicMock()
         mock_service.interact = AsyncMock(return_value=("Response", "0.001"))
@@ -101,7 +101,7 @@ class TestAIQuery:
     def test_ai_query_long_input(self, client):
         """Test AI query with very long input"""
         from src.api.main import app
-        from src.factory.ai_service_factory import get_ai_service
+        from src.factory import get_ai_service
 
         mock_service = MagicMock()
         mock_service.interact = AsyncMock(
@@ -119,17 +119,17 @@ class TestAIQuery:
 class TestAIQueryUtils:
     """Tests for AI utility functions"""
 
-    @patch("src.factory.agent_factory.ChatOpenAI")
+    @patch("src.factory.open_ai_factory.ChatOpenAI")
     def test_get_agent_initialization(self, mock_chat_openai):
-        """Test that get_agent initializes ChatOpenAI correctly"""
-        from src.factory.agent_factory import get_agent
+        """Test that OpenAIProviderFactory.create_llm initializes ChatOpenAI correctly"""
+        from src.factory.open_ai_factory import OpenAIProviderFactory
 
         mock_instance = MagicMock()
         mock_chat_openai.return_value = mock_instance
 
-        agent = get_agent()
+        factory = OpenAIProviderFactory()
+        agent = factory.create_llm()
 
-        # Verify ChatOpenAI was called with correct parameters
         mock_chat_openai.assert_called_once()
         call_kwargs = mock_chat_openai.call_args.kwargs
         assert call_kwargs["model"] == "gpt-4o-mini"
