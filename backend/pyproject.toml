@@ -37,3 +37,16 @@ dependencies = [
     "streamlit==1.51.0",
     "uvicorn>=0.30.0",
 ]
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Header",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Security",
+    "fastapi.BackgroundTasks",
+]
