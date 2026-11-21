@@ -19,4 +19,3 @@ class AbstractUserRepo(ABC):
         Returns:
             User: The created database user entity.
         """
-        pass

@@ -1,6 +1,5 @@
-from typing import Optional
-
 from sqlalchemy.orm import Session
+
 from src.core.utility import hash_password, verify_password
 from src.interface.user_repo import AbstractUserRepo
 from src.models.user import User
@@ -26,7 +25,7 @@ class UserRepository(AbstractUserRepo):
         """
         self.session = session
 
-    def fetch_existing_user_by_email(self, email: str) -> Optional[User]:
+    def fetch_existing_user_by_email(self, email: str) -> User | None:
         """Query the persistent data store for a unique user matching an email string.
 
         Args:

@@ -3,6 +3,7 @@ from typing import LiteralString
 import psycopg
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+
 from src.core.constants import settings
 from src.core.log import get_logger
 from src.factory import get_provider_factory

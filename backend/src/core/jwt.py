@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
-from typing import Optional
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
+
 from src.core.constants import settings
 from src.core.log import get_logger
 from src.schema.token import TokenData
@@ -13,7 +13,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """Creates a JWT access token encoding the provided payload.
 
     Args:
@@ -33,7 +33,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encode_jwt
 
 
-def get_expiration_time(expires_delta: Optional[timedelta]) -> datetime:
+def get_expiration_time(expires_delta: timedelta | None) -> datetime:
     """Calculate the expiration datetime for a JWT token.
 
     Dates are generated out based on provided deltas or a default interval.

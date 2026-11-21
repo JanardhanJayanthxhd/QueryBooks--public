@@ -7,4 +7,3 @@ class Base(DeclarativeBase):
     This class serves as the foundation for defining ORM models
     and mapping them to database tables.
     """
-    pass

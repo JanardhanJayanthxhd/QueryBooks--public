@@ -1,4 +1,5 @@
 from langchain_community.document_loaders import WebBaseLoader
+
 from src.core.utility import hash_bytes, hash_str
 from src.interface.data_repo import AbstractDataRepo
 from src.interface.data_service import AbstractDataService

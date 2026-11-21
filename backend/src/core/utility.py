@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 
 from passlib.context import CryptContext
+
 from src.core.log import get_logger
 
 logger = get_logger(__name__)
@@ -148,4 +149,3 @@ def unknown_type_while_hashing(_type: type) -> None:
         None
     """
     logger.error(f"Cannot encrypt {_type}")
-    return

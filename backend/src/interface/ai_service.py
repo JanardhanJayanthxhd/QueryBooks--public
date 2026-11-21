@@ -17,7 +17,6 @@ class AbstractAIService(ABC):
         Returns:
             tuple: A tuple containing the generated response text and context/usage metadata.
         """
-        pass
 
     @abstractmethod
     def chat(self, query: str, user_id: int) -> tuple:
@@ -27,4 +26,3 @@ class AbstractAIService(ABC):
             query (str): The user's query text.
             user_id (int): The unique identifier of the user.
         """
-        pass

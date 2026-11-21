@@ -14,4 +14,3 @@ class AbstractDataRepo(ABC):
         Args:
             documents (list): A list of processed document objects ready for indexing.
         """
-        pass

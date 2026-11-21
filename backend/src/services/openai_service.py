@@ -1,9 +1,9 @@
 from src.core.constants import settings
 from src.core.log import logger
-from src.services.base_ai_service import BaseAIService
 from src.services.ai_utility import (
     calculate_token_cost,
 )
+from src.services.base_ai_service import BaseAIService
 
 
 class OpenAIService(BaseAIService):

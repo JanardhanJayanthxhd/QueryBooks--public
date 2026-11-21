@@ -18,7 +18,6 @@ class AbstractDataService(ABC):
         Returns:
             str: Status or identifier of the ingested document.
         """
-        pass
 
     @abstractmethod
     def add_pdf_as_embedding(self, content: bytes, filename: str, user_id: int) -> str:
@@ -32,4 +31,3 @@ class AbstractDataService(ABC):
         Returns:
             str: Status or identifier of the ingested document.
         """
-        pass

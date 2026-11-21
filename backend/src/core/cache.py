@@ -1,6 +1,5 @@
-from typing import Optional
-
 from sqlalchemy.orm import Session
+
 from src.core.constants import AIModels
 from src.core.log import get_logger
 from src.core.utility import CacheDetails
@@ -56,7 +55,7 @@ def save_to_cache(
 
 def get_cached_response(
     session: Session, details: CacheDetails, llm: str = AIModels.GPT_4o_MINI.value
-) -> Optional[str]:
+) -> str | None:
     """Retrieve a previously cached response for a given prompt and user.
 
     Args:

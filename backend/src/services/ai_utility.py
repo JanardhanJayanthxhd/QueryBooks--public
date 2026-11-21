@@ -5,6 +5,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda
+
 from src.core.constants import CONNECTION, HISTORY, MODEL_COST_PER_MILLION_TOKENS
 from src.core.log import logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT

@@ -1,4 +1,5 @@
 from langchain_core.messages import HumanMessage, SystemMessage
+
 from src.core.constants import HISTORY
 from src.core.prompts import SYSTEM_PROMPT
 from src.interface.ai_service import AbstractAIService

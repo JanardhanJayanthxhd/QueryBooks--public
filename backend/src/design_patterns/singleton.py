@@ -1,6 +1,7 @@
 from typing import Any
 
 from pydantic._internal._model_construction import ModelMetaclass
+
 from src.core.log import get_logger
 
 logger = get_logger(__name__)

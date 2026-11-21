@@ -17,7 +17,6 @@ class AbstractUserService(ABC):
         Args:
             user (UserLogin): The user login credentials.
         """
-        pass
 
     @abstractmethod
     def register_user(self, user: UserCreate) -> User:
@@ -29,4 +28,3 @@ class AbstractUserService(ABC):
         Returns:
             User: The newly created User entity.
         """
-        pass

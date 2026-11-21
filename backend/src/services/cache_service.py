@@ -1,5 +1,3 @@
-from typing import Optional
-
 from src.core.constants import settings
 from src.core.log import get_logger
 from src.core.utility import CacheDetails
@@ -50,7 +48,7 @@ class CacheService(AbstractCacheService):
     def get_cached_response(
         self,
         details: CacheDetails,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Fetch an exactly matching previously stored response string.
 
         Args:

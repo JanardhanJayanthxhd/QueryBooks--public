@@ -1,6 +1,7 @@
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+
 from src.api.routes import ai, chat, data, user
 from src.core.config import lifespan
 from src.core.log import get_logger, setup_logging
@@ -45,4 +46,4 @@ async def hw():
 
 # TO RUN LOCALLY
 if __name__ == "__main__":
-    uvicorn.run(app, port=5002, host='0.0.0.0')
+    uvicorn.run(app, port=5002, host="0.0.0.0")
