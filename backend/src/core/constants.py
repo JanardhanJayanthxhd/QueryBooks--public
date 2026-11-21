@@ -80,8 +80,9 @@ class Settings(BaseSettings, metaclass=Singleton):
             ]
             self.LLM_NAME = self.OLLAMA_MODEL
         else:
-            # TODO: make a custom exception in future
-            raise Exception("Unsupported llm provider")
+            from src.exceptions.config import UnsupportedLLMProviderException
+
+            raise UnsupportedLLMProviderException()
 
         if missing:
             raise ValueError("Attribute missing error ")

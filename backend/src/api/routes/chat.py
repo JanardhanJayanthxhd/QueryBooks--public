@@ -1,6 +1,6 @@
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from src.core.constants import ResponseType
@@ -12,6 +12,7 @@ from src.core.utility import (
     clean_llm_output,
     get_elapsed_time_till_now_in_ms,
 )
+from src.exceptions.chat import ChatQueryException
 from src.factory import get_ai_service
 from src.interface.ai_service import AbstractAIService
 from src.interface.cache_service import AbstractCacheService
@@ -60,7 +61,7 @@ async def search_from_db(
         APIResponse: Standardized fastApi layout holding the target AI text object and price.
 
     Raises:
-        HTTPException: If an error occurs during the RAG chain invocation.
+        ChatQueryException: If an error occurs during the RAG chain invocation.
     """
     start_time: float = time.perf_counter()
     logger.info(f"CURRENT USER EMAIL: {current_user.email}")
@@ -103,7 +104,4 @@ async def search_from_db(
         )
     except Exception as e:
         logger.error(f"Error {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error while chatting with AI, please try again.",
-        )
+        raise ChatQueryException() from e

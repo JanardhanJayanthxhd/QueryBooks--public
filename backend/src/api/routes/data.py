@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from src.core.constants import ResponseType
 from src.core.jwt_utility import authenticate_user_from_token
 from src.core.log import get_logger
+from src.exceptions.data import PDFUploadException, WebContentUploadException
 from src.interface.data_service import AbstractDataService
 from src.interface.user_service import AbstractUserService
 from src.models.user import User
@@ -43,7 +44,8 @@ async def upload_pdf_to_db(
         APIResponse: Standardized response encapsulating DB insertion callback data.
 
     Raises:
-        HTTPException: If an error occurs during file reading or embedding generation.
+        HTTPException: If the uploaded file type is unsupported.
+        PDFUploadException: If an error occurs during file reading or embedding generation.
     """
 
     if not file.filename.endswith(".pdf"):
@@ -66,10 +68,7 @@ async def upload_pdf_to_db(
         )
     except Exception as e:
         logger.error(f"Error {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error while uploading file. Please try again.",
-        )
+        raise PDFUploadException() from e
 
 
 @data.post("/data/upload_web_content", response_model=APIResponse)
@@ -92,7 +91,7 @@ async def upload_blog_to_db(
         APIResponse: Structured success payload relaying underlying system save confirmations.
 
     Raises:
-        HTTPException: If web content retrieval or vector processing fails heavily.
+        WebContentUploadException: If web content retrieval or vector processing fails.
     """
     try:
         web_upload_result = data_service.add_web_content_as_embedding(
@@ -106,7 +105,4 @@ async def upload_blog_to_db(
         )
     except Exception as e:
         logger.error(f"Error {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error while uploading web content. Please try again.",
-        )
+        raise WebContentUploadException() from e

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt import create_access_token
 from src.core.log import get_logger
+from src.exceptions.user import UserLoginException, UserRegistrationException
 from src.interface.user_service import AbstractUserService
 from src.repository.user_repo import UserRepository
 from src.schema.response import APIResponse
@@ -41,7 +42,8 @@ def register_user(
         APIResponse: Standardized response indicating success and returning the created user details.
 
     Raises:
-        HTTPException: If an internal database constraint or server error happens.
+        BaseAppException: If registration fails due to a known application error.
+        UserRegistrationException: If an unexpected server error happens.
     """
     try:
         created_user = user_service.register_user(user=user_create)
@@ -57,10 +59,7 @@ def register_user(
     except Exception as e:
         message = f"Error occured: {e}"
         logger.error(message)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error occured try again later",
-        )
+        raise UserRegistrationException() from e
 
 
 @user.post("/user/login", response_model=APIResponse)
@@ -78,7 +77,9 @@ def login_user(
         APIResponse: Standardized response encapsulating the generated JWT bearer token.
 
     Raises:
-        HTTPException: If credentials fail verification or server error occurs.
+        HTTPException: If credentials fail verification.
+        BaseAppException: If login fails due to a known application error.
+        UserLoginException: If an unexpected server error occurs.
     """
     try:
         user = user_service.login_user(user=user_login)
@@ -92,7 +93,4 @@ def login_user(
     except Exception as e:
         message = f"Error occured: {e}"
         logger.error(message)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error occured try again later",
-        )
+        raise UserLoginException() from e

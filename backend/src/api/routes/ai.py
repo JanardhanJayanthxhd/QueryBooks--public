@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 
 from src.core.constants import ResponseType
 from src.core.log import get_logger
 from src.core.utility import clean_llm_output
+from src.exceptions.ai import AIQueryException
 from src.factory import get_ai_service
 from src.interface.ai_service import AbstractAIService
 from src.schema.ai import Query
@@ -32,7 +33,7 @@ async def query_response(
         AI's reply and the calculated token cost.
 
     Raises:
-        HTTPException: Catches and reports any general error during the agent invocation.
+        AIQueryException: If an error occurs during the agent invocation.
     """
 
     try:
@@ -46,7 +47,4 @@ async def query_response(
         )
     except Exception as e:
         logger.error(f"Error {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error while processing AI query. Please try again.",
-        )
+        raise AIQueryException() from e
