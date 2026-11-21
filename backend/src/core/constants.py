@@ -33,6 +33,7 @@ class Settings(BaseSettings, metaclass=Singleton):
         JWT_SECRET_KEY (str): Safe signing key for token verification.
         LLM_PROVIDER (Literal["openai", "ollama"]): System provider target.
     """
+
     LLM_NAME: str | None = None
 
     # required
@@ -96,6 +97,7 @@ settings = Settings()
 
 # Defaults
 CONNECTION: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
+# update this based on model used and its cost.
 MODEL_COST_PER_MILLION_TOKENS: dict[str, dict[str, float]] = {
     "gpt-4o-mini": {"i": 0.15, "o": 0.60},
 }
