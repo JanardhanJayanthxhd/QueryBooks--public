@@ -25,7 +25,6 @@ class AbstractCacheRepo(ABC):
         Returns:
             UserLLMCache: The matched cache record if found, else None.
         """
-        pass
 
     @abstractmethod
     def fetch_cache_by_prompt(self, details: CacheDetails, llm: str):
@@ -38,7 +37,6 @@ class AbstractCacheRepo(ABC):
         Returns:
             UserLLMCache: The matched cache record if found, else None.
         """
-        pass
 
     @abstractmethod
     def update_cache(self, existing_cache: UserLLMCache, new_response: str) -> None:
@@ -48,7 +46,6 @@ class AbstractCacheRepo(ABC):
             existing_cache (UserLLMCache): The fetched cache entity to update.
             new_response (str): The updated response string to store.
         """
-        pass
 
     @abstractmethod
     def add_cache(
@@ -62,4 +59,3 @@ class AbstractCacheRepo(ABC):
             idx (int): The index counter for the given user/prompt.
             response (str): The generated response text to cache.
         """
-        pass
