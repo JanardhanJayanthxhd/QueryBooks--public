@@ -1,3 +1,5 @@
+from typing import LiteralString
+
 import psycopg
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -27,7 +29,7 @@ class DataRepository(AbstractDataRepo):
         self.chunk_overlap: int = chunk_overlap
         self.__connection: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
 
-    def __get_filter_metadata_by_hash_sql_query(self) -> str:
+    def __get_filter_metadata_by_hash_sql_query(self) -> LiteralString:
         return """
             SELECT id, document, cmetadata
             FROM langchain_pg_embedding
@@ -69,12 +71,11 @@ class DataRepository(AbstractDataRepo):
             "postgresql+psycopg://", "postgresql://"
         )
         try:
-            with psycopg.connect(pg_connection) as conn:
-                with conn.cursor() as cur:
-                    cur.execute(self.__get_filter_metadata_by_hash_sql_query(), (hash,))
-                    results = cur.fetchall()
-                    exists = len(results) > 0
-                    return exists
+            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                cur.execute(self.__get_filter_metadata_by_hash_sql_query(), (hash,))
+                results = cur.fetchall()
+                exists = len(results) > 0
+                return exists
         except Exception as e:
             logger.error(f"Error: {e}")
             return False
