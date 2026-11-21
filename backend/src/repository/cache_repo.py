@@ -1,6 +1,5 @@
-from typing import Optional
-
 from sqlalchemy.orm import Session
+
 from src.core.log import get_logger
 from src.core.utility import CacheDetails
 from src.interface.cache_repo import AbstractCacheRepo
@@ -26,7 +25,7 @@ class CacheRepository(AbstractCacheRepo):
 
     def fetch_cache_by_prompt_and_response(
         self, details: CacheDetails, response: str, llm: str, idx: int = 0
-    ) -> Optional[UserLLMCache]:
+    ) -> UserLLMCache | None:
         """Fetch a specific cached event matching exactly to a context and a previous response.
 
         Args:
@@ -88,7 +87,6 @@ class CacheRepository(AbstractCacheRepo):
             idx (int): A sequence identifier for ordered requests.
             response (str): The resulting generated payload.
         """
-        pass
         new_cache = UserLLMCache(
             user_id=details.user_id,
             prompt=details.question,

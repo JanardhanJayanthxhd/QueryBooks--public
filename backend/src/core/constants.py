@@ -34,8 +34,6 @@ class Settings(BaseSettings, metaclass=Singleton):
         LLM_PROVIDER (Literal["openai", "ollama"]): System provider target.
     """
 
-    LLM_NAME: str | None = None
-
     # required
     POSTGRESQL_DB_NAME: str = Field(alias="POSTGRESQL_DB_NAME")
     POSTGRESQL_PORT: str = Field(alias="POSTGRESQL_PORT")
@@ -62,6 +60,8 @@ class Settings(BaseSettings, metaclass=Singleton):
     OLLAMA_BASE_URL: str | None = Field(
         default="http://localhost:11434", alias="OLLAMA_BASE_URL"
     )
+
+    LLM_NAME: str | None = None
 
     @model_validator(mode="after")
     def check_required_attributes(self) -> Self:
