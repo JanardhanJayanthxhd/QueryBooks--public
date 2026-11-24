@@ -1,10 +1,5 @@
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
-SYSTEM_PROMPT = """
-You are a helpful assistant, answer the question
-carefully with precise answer.
-"""
-
 CONTEXTUALIZE_PROMPT = ChatPromptTemplate.from_messages(
     [
         (
