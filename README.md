@@ -2,8 +2,8 @@
 
 ## Description
 
-QueryBooks is a multi-tenant RAG-based backend designed to transform static documents (PDFs, web content) into an intelligent, searchable knowledge system.
-It allows users to upload documents, generate embeddings, and interact with them using natural language queries powered by LLMs.
+QueryBooks is a multi-tenant RAG-based backend designed to transform static PDF documents into an intelligent, searchable knowledge system.
+It allows users to upload PDFs, generate embeddings, and interact with them using natural language queries powered by LLMs.
 
 ---
 
@@ -115,12 +115,10 @@ flowchart LR
     Client -->|POST /ai/query| AI[Direct LLM Query]
     Client -->|POST /chat<br>Bearer token| Chat[RAG Chat]
     Client -->|POST /data/upload_pdf<br>Bearer token| UpPDF[Upload PDF]
-    Client -->|POST /data/upload_web_content<br>Bearer token| UpWeb[Upload Web Page]
 
     AI --> LLM[(OpenAI)]
     Chat --> VDB[(PGVector)] & LLM
     UpPDF --> Embed[Embeddings] --> VDB
-    UpWeb --> Embed
 ```
 
 ---

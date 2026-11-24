@@ -4,6 +4,7 @@ from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt import create_access_token
 from src.core.log import get_logger
+from src.exceptions.base import BaseAppException
 from src.exceptions.user import UserLoginException, UserRegistrationException
 from src.interface.user_service import AbstractUserService
 from src.repository.user_repo import UserRepository
@@ -56,6 +57,8 @@ def register_user(
                 ),
             },
         )
+    except BaseAppException:
+        raise
     except Exception as e:
         message = f"Error occured: {e}"
         logger.error(message)
@@ -89,6 +92,8 @@ def login_user(
         logger.debug(f"JWT TOKEN: {token}")
         return APIResponse(response=ResponseType.SUCCESS, message={"token": token})
     except HTTPException:
+        raise
+    except BaseAppException:
         raise
     except Exception as e:
         message = f"Error occured: {e}"

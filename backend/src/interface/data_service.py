@@ -8,18 +8,6 @@ class AbstractDataService(ABC):
     """
 
     @abstractmethod
-    def add_web_content_as_embedding(self, url: str, user_id: int) -> str:
-        """Scrape web content and store its vectorized representation.
-
-        Args:
-            url (str): The target web URL to scrape.
-            user_id (int): The ID of the user requesting the ingestion.
-
-        Returns:
-            str: Status or identifier of the ingested document.
-        """
-
-    @abstractmethod
     def add_pdf_as_embedding(self, content: bytes, filename: str, user_id: int) -> str:
         """Process Raw PDF bytes and store its vectorized representation.
 

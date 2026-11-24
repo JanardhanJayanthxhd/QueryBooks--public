@@ -61,6 +61,7 @@ class TestJWTAuthentication:
     def test_authenticate_user_from_token_success(self, mock_get_db, test_user):
         """Test successful authentication from valid token"""
         from fastapi.security import HTTPAuthorizationCredentials
+
         from src.core.jwt import create_access_token
         from src.core.jwt_utility import authenticate_user_from_token
 
@@ -132,6 +133,7 @@ class TestJWTTokenDecoding:
         import os
 
         from jose import jwt
+
         from src.core.jwt import create_access_token
 
         data = {"email": "test@test.com", "id": 1}
@@ -150,6 +152,7 @@ class TestJWTTokenDecoding:
         import os
 
         from jose import jwt
+
         from src.core.jwt import create_access_token
 
         data = {"email": "test@test.com"}
@@ -167,6 +170,7 @@ class TestJWTTokenDecoding:
         import time
 
         from jose import JWTError, jwt
+
         from src.core.jwt import create_access_token
 
         # Create token that expires in 1 microsecond
@@ -194,11 +198,23 @@ class TestJWTIntegration:
 
     def test_protected_endpoint_with_valid_token(self, client, auth_headers):
         """Test accessing protected endpoint with valid token"""
+        from unittest.mock import MagicMock
+
+        from src.api.main import app
+        from src.api.routes.chat import get_cache_service
+        from src.factory import get_ai_service
+
+        mock_cache_svc = MagicMock()
+        mock_cache_svc.get_cached_response.return_value = "cached response"
+        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
+        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
+
         query_data = {"query": "test"}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         # Should not return 401
         assert response.status_code != 401
+        assert response.status_code == 200
 
     def test_protected_endpoint_without_token(self, client):
         """Test accessing protected endpoint without token"""
@@ -219,6 +235,21 @@ class TestJWTIntegration:
         """Test that same token works across multiple endpoints"""
         # Try data upload endpoint
         from io import BytesIO
+        from unittest.mock import MagicMock
+
+        from src.api.main import app
+        from src.api.routes.chat import get_cache_service
+        from src.api.routes.data import get_data_service
+        from src.factory import get_ai_service
+
+        mock_data_svc = MagicMock()
+        mock_data_svc.add_pdf_as_embedding.return_value = "File - test.pdf - added successfully"
+        app.dependency_overrides[get_data_service] = lambda: mock_data_svc
+
+        mock_cache_svc = MagicMock()
+        mock_cache_svc.get_cached_response.return_value = "cached response"
+        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
+        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
 
         files = {"file": ("test.pdf", BytesIO(b"%PDF"), "application/pdf")}
         response1 = client.post("/data/upload_pdf", files=files, headers=auth_headers)
@@ -230,10 +261,22 @@ class TestJWTIntegration:
         # Both should authenticate successfully
         assert response1.status_code != 401
         assert response2.status_code != 401
+        assert response1.status_code == 200
+        assert response2.status_code == 200
 
     def test_token_after_user_data_change(self, client, test_user, test_db_session):
         """Test that token remains valid even after user data changes"""
+        from unittest.mock import MagicMock
+
+        from src.api.main import app
+        from src.api.routes.chat import get_cache_service
         from src.core.jwt import create_access_token
+        from src.factory import get_ai_service
+
+        mock_cache_svc = MagicMock()
+        mock_cache_svc.get_cached_response.return_value = "cached response"
+        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
+        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
 
         # Create token
         token = create_access_token(
@@ -250,6 +293,7 @@ class TestJWTIntegration:
         response = client.post("/chat", json=query_data, headers=headers)
 
         assert response.status_code != 401
+        assert response.status_code == 200
 
 
 class TestJWTEdgeCases:

@@ -77,7 +77,7 @@ class TestAIQuery:
         response = client.post("/ai/query", json=query_data)
 
         assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-        assert "Error while processing AI query" in response.json()["detail"]
+        assert "Error while processing AI query" in response.json()["message"]
 
     def test_ai_query_token_cost_calculation(self, client):
         """Test that token cost is included in response"""

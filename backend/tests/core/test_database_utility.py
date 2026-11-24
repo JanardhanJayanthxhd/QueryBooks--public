@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi import HTTPException
 from langchain_core.documents import Document
+
 from src.core.utility import hash_password
 
 
@@ -182,6 +183,7 @@ class TestFileUpload:
     def test_get_documents_from_file_content(self, mock_loader):
         """Test extracting documents from PDF content"""
         from langchain_text_splitters import RecursiveCharacterTextSplitter
+
         from src.services.data_utility import get_documents_from_file_content
 
         mock_loader_instance = MagicMock()
@@ -204,6 +206,7 @@ class TestFileUpload:
     def test_get_documents_from_file_content_error(self, mock_loader):
         """Test error handling in document extraction"""
         from langchain_text_splitters import RecursiveCharacterTextSplitter
+
         from src.services.data_utility import get_documents_from_file_content
 
         mock_loader.side_effect = Exception("PDF parsing error")
@@ -217,92 +220,6 @@ class TestFileUpload:
         )
 
         assert result is None
-
-
-class TestWebContentUpload:
-    """Tests for web content upload functions"""
-
-    @patch("src.repository.data_repo.DataRepository.check_existing_hash")
-    @patch("src.services.data_service.WebBaseLoader")
-    @patch("src.repository.data_repo.get_provider_factory")
-    def test_add_web_content_success(
-        self, mock_get_factory, mock_web_loader, mock_check_hash
-    ):
-        """Test successful web content addition"""
-        from src.repository.data_repo import DataRepository
-        from src.services.data_service import DataService
-
-        mock_check_hash.return_value = False
-
-        mock_loader_instance = MagicMock()
-        mock_doc = Document(page_content="Web content", metadata={})
-        mock_loader_instance.load.return_value = [mock_doc]
-        mock_web_loader.return_value = mock_loader_instance
-
-        mock_store = MagicMock()
-        mock_get_factory.return_value.create_vector_store.return_value = mock_store
-
-        repo = DataRepository()
-        service = DataService(repo=repo)
-        result = service.add_web_content_as_embedding(
-            "https://example.com/article", user_id=1
-        )
-
-        assert "added successfully" in result
-
-    @patch("src.repository.data_repo.DataRepository.check_existing_hash")
-    def test_add_web_content_duplicate(self, mock_check_hash):
-        """Test adding duplicate web content"""
-        from src.repository.data_repo import DataRepository
-        from src.services.data_service import DataService
-
-        mock_check_hash.return_value = True
-
-        repo = DataRepository()
-        service = DataService(repo=repo)
-        result = service.add_web_content_as_embedding(
-            "https://example.com/duplicate", user_id=1
-        )
-
-        assert "already exists" in result
-
-    def test_get_base_url(self):
-        """Test base URL extraction"""
-        from src.services.data_utility import get_base_url
-
-        url_with_fragment = "https://example.com/page#section"
-        base = get_base_url(url_with_fragment)
-
-        assert base == "https://example.com/page"
-        assert "#" not in base
-
-    def test_get_base_url_no_fragment(self):
-        """Test base URL without fragment"""
-        from src.services.data_utility import get_base_url
-
-        url = "https://example.com/page"
-        base = get_base_url(url)
-
-        assert base == "https://example.com/page"
-
-    def test_add_metadata_to_documents(self):
-        """Test adding metadata to document list"""
-        from src.services.data_utility import add_base_url_hash_user_id_to_metadata
-
-        docs = [
-            Document(page_content="Doc 1", metadata={}),
-            Document(page_content="Doc 2", metadata={}),
-        ]
-
-        add_base_url_hash_user_id_to_metadata(
-            base_url="https://example.com", hash="abc123", user_id=42, data=docs
-        )
-
-        # Check metadata was added
-        for doc in docs:
-            assert doc.metadata["source"] == "https://example.com"
-            assert doc.metadata["hash"] == "abc123"
-            assert doc.metadata["user_id"] == 42
 
 
 class TestHashChecking:

@@ -88,7 +88,7 @@ class TestChatEndpoint:
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-        assert "Error while chatting with AI" in response.json()["detail"]
+        assert "Error while chatting with AI" in response.json()["message"]
 
     def test_chat_query_saves_to_cache(self, client, auth_headers):
         """Test that successful query saves to cache"""

@@ -32,7 +32,7 @@ def test_db_engine():
         poolclass=StaticPool,
     )
 
-    import src.models.cache  # noqa: F401
+    import src.models.cache
     import src.models.user  # noqa: F401
     from src.models.base import Base
 
@@ -67,9 +67,11 @@ def client(test_db_engine, test_db_session):
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with patch("src.core.config.engine", test_db_engine):
-        with TestClient(app) as test_client:
-            yield test_client
+    with (
+        patch("src.core.config.engine", test_db_engine),
+        TestClient(app) as test_client,
+    ):
+        yield test_client
 
     app.dependency_overrides.clear()
 

@@ -20,8 +20,9 @@ class TestUserRegistration:
     def test_register_duplicate_user_fails(self, client, test_user, test_user_data):
         """Test that registering with existing email fails"""
         response = client.post("/user/register", json=test_user_data)
-        # ExistingUserException is caught by route and re-raised as 500
-        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert "already exists" in response.json()["message"]
 
     def test_register_user_invalid_data(self, client):
         """Test registration with invalid data"""
@@ -101,12 +102,23 @@ class TestUserAuthentication:
 
     def test_valid_token_authentication(self, client, test_user, auth_headers):
         """Test that valid token allows access to protected endpoints"""
-        # Using the chat endpoint as it requires authentication
+        from unittest.mock import MagicMock
+
+        from src.api.main import app
+        from src.api.routes.chat import get_cache_service
+        from src.factory import get_ai_service
+
+        mock_cache_svc = MagicMock()
+        mock_cache_svc.get_cached_response.return_value = "cached response"
+        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
+        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
+
         query_data = {"query": "test query"}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         # Should not get 401 Unauthorized
         assert response.status_code != status.HTTP_401_UNAUTHORIZED
+        assert response.status_code == status.HTTP_200_OK
 
     def test_missing_token_fails(self, client):
         """Test that missing token returns 401"""

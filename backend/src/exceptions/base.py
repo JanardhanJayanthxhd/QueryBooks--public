@@ -23,4 +23,4 @@ class BaseAppException(Exception):
         self.message = message
         self.status_code = status_code
         self.error_code = error_code
-        super().__init__(message=message)
+        super().__init__(message)

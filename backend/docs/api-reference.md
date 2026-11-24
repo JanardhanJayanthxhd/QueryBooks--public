@@ -297,38 +297,9 @@ flowchart TD
 
 **Internals used:**
 - `database_utility.check_existing_hash()` — raw SQL query on `langchain_pg_embedding.cmetadata`
-- `database_utility.get_documents_from_file_content()` — reads bytes with `PyMuPDFLoader`
+- `database_utility.get_documents_from_file_content()` — reads bytes with `PyMuPDFLoader`, attaches `source`, `hash`, and `user_id` metadata to chunks
 - `RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)`
-- `database_utility.add_base_url_hash_user_id_to_metadata()` — injects `user_id`, `hash`, `source` into each chunk's metadata
 - `PGVector.aadd_documents()` — async embedding + storage
-
----
-
-### POST `/data/upload_web_content`  *(requires auth)*
-
-Fetches a URL, extracts visible text, and stores it as embeddings — same pipeline as PDF.
-
-```mermaid
-flowchart TD
-    A[POST /data/upload_web_content<br/>{ url }] --> B[Authenticate JWT]
-    B --> C{Token valid?}
-    C -- No --> Z[401 Unauthorized]
-    C -- Yes --> D[SHA-256 hash of URL string]
-    D --> E{Hash exists in<br/>langchain_pg_embedding?}
-    E -- Yes --> X[Return: already exists]
-    E -- No --> F[Fetch page content<br/>WebBaseLoader / BeautifulSoup]
-    F --> G[Extract base URL<br/>remove fragments]
-    G --> H[Split into chunks<br/>size=1000, overlap=200]
-    H --> I[Attach metadata<br/>source URL, hash, user_id]
-    I --> J[Generate embeddings<br/>text-embedding-3-large]
-    J --> K[Store in PGVector]
-    K --> L[Return success]
-```
-
-**Internals used:**
-- `utility.hash_str()` — SHA-256 of URL string for deduplication
-- `WebBaseLoader` (LangChain) — HTTP fetch + BeautifulSoup parsing
-- Same chunking, metadata, and PGVector storage path as PDF upload
 
 ---
 

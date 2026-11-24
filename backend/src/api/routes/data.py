@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+
 from src.core.constants import ResponseType
 from src.core.jwt_utility import authenticate_user_from_token
 from src.core.log import get_logger
-from src.exceptions.data import PDFUploadException, WebContentUploadException
+from src.exceptions.data import PDFUploadException
 from src.interface.data_service import AbstractDataService
 from src.interface.user_service import AbstractUserService
 from src.models.user import User
 from src.repository.data_repo import DataRepository
-from src.schema.ai import WebLink
 from src.schema.response import APIResponse
 from src.services.data_service import DataService
 
@@ -69,40 +69,3 @@ async def upload_pdf_to_db(
     except Exception as e:
         logger.error(f"Error {e}")
         raise PDFUploadException() from e
-
-
-@data.post("/data/upload_web_content", response_model=APIResponse)
-async def upload_blog_to_db(
-    blog_url: WebLink,
-    current_user: User = Depends(authenticate_user_from_token),
-    data_service: AbstractDataService = Depends(get_data_service),
-):
-    """Fetches content from a specified URL (e.g., a blog) and stores it as embeddings in the vector database.
-
-    The URL is extracted from the BlogLink schema and the web content is
-    processed for embedding generation.
-
-    Args:
-        blog_url (WebLink): A schema object containing the URL of the web content.
-        current_user (User, optional): Injected standardized user details payload. Defaults to Depends(authenticate_user_from_token).
-        data_service (AbstractDataService, optional): Extracted ingestion DB mechanism object. Defaults to Depends(get_data_service).
-
-    Returns:
-        APIResponse: Structured success payload relaying underlying system save confirmations.
-
-    Raises:
-        WebContentUploadException: If web content retrieval or vector processing fails.
-    """
-    try:
-        web_upload_result = data_service.add_web_content_as_embedding(
-            url=str(blog_url.url), user_id=current_user.id
-        )
-        return APIResponse(
-            response=ResponseType.SUCCESS,
-            message={
-                "db response": web_upload_result,
-            },
-        )
-    except Exception as e:
-        logger.error(f"Error {e}")
-        raise WebContentUploadException() from e
