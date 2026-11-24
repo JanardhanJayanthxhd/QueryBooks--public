@@ -1,7 +1,23 @@
-function App() {
+import { useState } from 'react';
+import type { ColorModes } from './constants';
+import type { JSX } from 'react';
+
+function App(): JSX.Element {
+    const [colorMode, setColorMode] = useState<ColorModes>('dark');
+
+    function updateColorMode(): void {
+        setColorMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    }
+
     return (
         <>
-            <h1>Hello world</h1>
+            <header>
+                <p onClick={updateColorMode}>color mode: {colorMode}</p>
+            </header>
+            <main>
+                <h1>Hello world</h1>
+            </main>
+            <footer></footer>
         </>
     );
 }
