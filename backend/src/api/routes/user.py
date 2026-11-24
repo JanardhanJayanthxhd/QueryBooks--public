@@ -3,10 +3,12 @@ from sqlalchemy.orm import Session
 from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt import create_access_token
+from src.core.jwt_utility import authenticate_user_from_token
 from src.core.log import get_logger
 from src.exceptions.base import BaseAppException
 from src.exceptions.user import UserLoginException, UserRegistrationException
 from src.interface.user_service import AbstractUserService
+from src.models.user import User
 from src.repository.user_repo import UserRepository
 from src.schema.response import APIResponse
 from src.schema.user import UserCreate, UserLogin, UserResponse
@@ -70,20 +72,7 @@ def login_user(
     user_login: UserLogin,
     user_service: AbstractUserService = Depends(get_user_service),
 ):
-    """Endpoint to authenticate a user and generate a JWT.
-
-    Args:
-        user_login (UserLogin): The login payload containing credentials.
-        user_service (AbstractUserService, optional): Injected user service layer. Defaults to Depends(get_user_service).
-
-    Returns:
-        APIResponse: Standardized response encapsulating the generated JWT bearer token.
-
-    Raises:
-        HTTPException: If credentials fail verification.
-        BaseAppException: If login fails due to a known application error.
-        UserLoginException: If an unexpected server error occurs.
-    """
+    """Endpoint to authenticate a user and generate a JWT."""
     try:
         user = user_service.login_user(user=user_login)
         token = create_access_token(
@@ -99,3 +88,12 @@ def login_user(
         message = f"Error occured: {e}"
         logger.error(message)
         raise UserLoginException() from e
+
+
+@user.get("/user/me", response_model=APIResponse)
+def get_me(current_user: User = Depends(authenticate_user_from_token)):
+    """Return current user's name and email."""
+    return APIResponse(
+        response=ResponseType.SUCCESS,
+        message=UserResponse(name=current_user.name, email=current_user.email).model_dump(),
+    )

@@ -34,7 +34,7 @@ class Book(Base):
     title: Mapped[str] = mapped_column(String, nullable=False)
     original_filename: Mapped[str] = mapped_column(String, nullable=False)
     file_hash: Mapped[str] = mapped_column(String, nullable=False)
-    page_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     chunk_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[BookUploadStatus] = mapped_column(
         Enum(BookUploadStatus, name="book_upload_status"), nullable=False

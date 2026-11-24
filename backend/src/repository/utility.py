@@ -2,12 +2,12 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from src.core.log import get_logger
-from src.models.user import User
+from src.models.base import Base
 
 logger = get_logger(__name__)
 
 
-def add_commit_refresh_db(object: User, db: Session):
+def add_commit_refresh_db(object: Base, db: Session):
     """Adds an object to the database, commits the transaction, and refreshes the instance.
 
     This helper function handles the standard SQLAlchemy lifecycle for a new or

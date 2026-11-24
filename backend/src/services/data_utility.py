@@ -15,18 +15,14 @@ def get_documents_from_file_content(
     content: bytes,
     filename: str,
     user_id: int,
+    book_id: int,
     text_splitter: RecursiveCharacterTextSplitter,
-) -> list[Document]:
+) -> tuple[list[Document], int]:
     """Parses text from a PDF file's binary content, creates document objects,
     and splits them into smaller, embeddable chunks.
 
-    Args:
-        content: The raw binary data (Bytes) of the PDF file.
-        filename: The name of the file to be used as the 'source' in the document metadata.
-        user_id: currently logged in user's id
-
     Returns:
-        A list of chunked Document objects ready for embedding and storage.
+        A tuple of (chunked_documents, page_count).
     """
     pdf_hash = hash_bytes(data=content)
 
@@ -37,17 +33,20 @@ def get_documents_from_file_content(
     try:
         loader = PyMuPDFLoader(temp_pdf_filepath)
         documents = loader.load()
+        page_count = len(documents)
 
         for doc in documents:
             doc.metadata["hash"] = pdf_hash
             doc.metadata["source"] = filename
             doc.metadata["user_id"] = user_id
+            doc.metadata["book_id"] = book_id
+            doc.metadata["title"] = filename
 
         chunked_documents = text_splitter.split_documents(documents)
-        return chunked_documents
-    except Exception as e:
-        logger.error(f"Error {e}")
-        return
+        return chunked_documents, page_count
+    except Exception:
+        logger.exception("Error while processing PDF content")
+        raise
     finally:
         if os.path.exists(temp_pdf_filepath):
             os.remove(temp_pdf_filepath)

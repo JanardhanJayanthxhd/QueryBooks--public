@@ -2,9 +2,8 @@ import re
 from decimal import Decimal
 
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnableLambda
 
 from src.core.constants import CONNECTION, HISTORY, MODEL_COST_PER_MILLION_TOKENS
 from src.core.log import logger
@@ -12,29 +11,34 @@ from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
 
 
 def update_history(result: str, query: str):
-    """Appends the user's query and the AI's response to the global conversation history.
-
-    This function is typically called after a successful LLM interaction to maintain
-    the context for future turns in a conversational application.
-
-    Args:
-        result: The result object from the LLM call, expected to have a 'content' attribute (like an AIMessage).
-        query: The user's input object, expected to have a 'query' attribute containing the question string.
-    """
+    """Append user query and AI response to global in-memory history."""
     HISTORY.append(HumanMessage(query))
     HISTORY.append(AIMessage(result))
 
 
+def build_chat_history_messages(history: list | None) -> list[BaseMessage]:
+    """Convert request/chat history items into LangChain messages."""
+    messages: list[BaseMessage] = []
+    if not history:
+        return messages
+    for item in history:
+        role = getattr(item, "role", None) or (
+            item.get("role") if isinstance(item, dict) else None
+        )
+        content = getattr(item, "content", None) or (
+            item.get("content") if isinstance(item, dict) else None
+        )
+        if not content or role not in {"user", "assistant"}:
+            continue
+        if role == "user":
+            messages.append(HumanMessage(content=content))
+        else:
+            messages.append(AIMessage(content=content))
+    return messages
+
+
 def get_contextualize_rag_chain():
-    """Constructs the chain responsible for rewriting a follow-up question into a standalone,
-    contextualized question based on the chat history.
-
-    This chain is a key component of the Conversational RAG pattern.
-
-    Returns:
-        A LangChain Runnable (LCEL chain) that takes chat history and the current question
-        as input and outputs the reformulated questionstring.
-    """
+    """Chain to rewrite a follow-up question into a standalone question."""
     logger.info("invoked contextualize rag")
     from src.factory import get_provider_factory
 
@@ -44,30 +48,15 @@ def get_contextualize_rag_chain():
     return chain
 
 
-def get_conversational_rag_chain():
-    """Constructs the main Conversational Retrieval-Augmented Generation (RAG) chain.
-
-    This chain orchestrates the entire RAG process: it retrieves contextualized documents,
-    inserts them into the final QA prompt, and uses an LLM to generate the final answer.
-
-    Returns:
-        A LangChain Runnable (LCEL chain) that accepts a dictionary with 'question' and
-        'chat_history' and returns the final AIMessage response.
-    """
-    from src.factory import get_provider_factory
-
-    logger.info("invoked conversational rag")
-    chain = (
-        {
-            "context": RunnableLambda(contextualized_retrival) | format_docs,
-            "question": lambda x: x["question"],
-            "chat_history": lambda x: x.get("chat_history", []),
-            "user_id": lambda x: x["user_id"],
-        }
-        | QA_PROMPT
-        | get_provider_factory().create_llm()
-    )
-    return chain
+def contextualize_question(question: str, chat_history: list[BaseMessage]) -> str:
+    if chat_history:
+        reformulated_question = get_contextualize_rag_chain().invoke(
+            {"chat_history": chat_history, "question": question}
+        )
+        logger.info("Reformulated question: %s", reformulated_question)
+        return reformulated_question
+    logger.info("non reformulated question: %s", question)
+    return question
 
 
 def format_docs(docs: Document) -> str:
@@ -102,68 +91,103 @@ def format_docs(docs: Document) -> str:
     return "\n\n".join(formatted_chunks)
 
 
-def contextualized_retrival(input_dict) -> list[Document]:
-    """Decides whether to retrieve documents using the original question or a reformulated question.
-
-    If chat history is present, it calls the contextualization chain to generate a standalone
-    question. It then uses the result to query the global retriever.
-
-    Args:
-        input_dict: A dictionary containing the current 'question' and 'chat_history'.
-
-    Returns:
-        A list of Document objects retrieved from the global RETRIEVER.
-    """
+def retrieve_documents(
+    question: str, user_id: int, book_id: int, chat_history: list[BaseMessage]
+) -> list[Document]:
+    """Retrieve relevant documents scoped to a specific user and book."""
     from src.factory import get_provider_factory
 
-    logger.info(f"context dict: {input_dict}")
-    chat_history = input_dict.get("chat_history", [])
-    logger.info(f"Chat history: {chat_history}")
-    question = input_dict["question"]
-    user_id = input_dict.get("user_id")
-    logger.info(f"Looking for {user_id}'s documents")
-
-    if chat_history:
-        reformulated_question = get_contextualize_rag_chain().invoke(
-            {"chat_history": chat_history, "question": question}
-        )
-        logger.info(f"Reformulated question: {reformulated_question}")
-    else:
-        reformulated_question = question
-        logger.info(f"non reformulated question: {reformulated_question}")
-
+    reformulated_question = contextualize_question(question, chat_history)
     docs = (
         get_provider_factory()
         .create_vector_store(connection=CONNECTION)
         .similarity_search(
-            query=reformulated_question, k=10, filter={"user_id": user_id}
+            query=reformulated_question,
+            k=10,
+            filter={"user_id": user_id, "book_id": book_id},
         )
     )
-
     pretty_print_documents(docs=docs)
     return docs
 
 
-def pretty_print_documents(docs: Document) -> None:
+def contextualized_retrival(input_dict) -> list[Document]:
+    """Backward-compatible retrieval helper.
+
+    Supports legacy input with user_id only, and new input with book_id.
     """
-    Pretty prints the page content of a list of LangChain Document objects.
+    chat_history = input_dict.get("chat_history", [])
+    question = input_dict["question"]
+    user_id = input_dict.get("user_id")
+    book_id = input_dict.get("book_id")
+    if book_id is None:
+        # Legacy behavior fallback (user-scoped). Kept for compatibility with older tests.
+        from src.factory import get_provider_factory
 
-    This function iterates through the list of Document objects, converts each
-    document to its JSON representation, extracts the 'page_content', and then
-    logs the cleaned content using the global logger.
-
-    Args:
-        docs: A list of LangChain Document objects to be printed.
-              (Note: The function signature implies a single `Document`, but the
-              implementation loops over it, suggesting it expects an iterable of `Document`.)
-
-    Returns:
-        None: The function logs the output and does not return a value.
-    """
-    for i, doc in enumerate(docs, 1):
-        logger.info(
-            f"DOC: {i}: {clean_llm_output(doc.to_json()['kwargs']['page_content'])}"
+        reformulated_question = contextualize_question(question, chat_history)
+        docs = (
+            get_provider_factory()
+            .create_vector_store(connection=CONNECTION)
+            .similarity_search(
+                query=reformulated_question, k=10, filter={"user_id": user_id}
+            )
         )
+        pretty_print_documents(docs=docs)
+        return docs
+    return retrieve_documents(
+        question=question, user_id=user_id, book_id=book_id, chat_history=chat_history
+    )
+
+
+def pretty_print_documents(docs: list[Document]) -> None:
+    for i, doc in enumerate(docs, 1):
+        logger.info("DOC: %s: %s", i, clean_llm_output(doc.page_content))
+
+
+def extract_sources_from_documents(docs: list[Document]) -> list[dict]:
+    """Extract source/page metadata from retrieved documents."""
+    sources = []
+    seen = set()
+    for doc in docs:
+        metadata = doc.metadata or {}
+        page = metadata.get("page")
+        if isinstance(page, int):
+            page = page + 1  # PyMuPDF pages are typically 0-indexed
+        source = {
+            "page": page if isinstance(page, int) else None,
+            "source": metadata.get("source") or metadata.get("title"),
+            "book_id": metadata.get("book_id"),
+        }
+        key = (source.get("page"), source.get("source"), source.get("book_id"))
+        if key in seen:
+            continue
+        seen.add(key)
+        sources.append(source)
+    return sources
+
+
+def generate_book_chat_response(
+    query: str, user_id: int, book_id: int, chat_history: list[BaseMessage]
+) -> tuple[str, dict | None, list[dict]]:
+    """Run per-book RAG chat and return answer, usage metadata, and sources."""
+    from src.factory import get_provider_factory
+
+    docs = retrieve_documents(
+        question=query, user_id=user_id, book_id=book_id, chat_history=chat_history
+    )
+    context = format_docs(docs)
+    llm = get_provider_factory().create_llm()
+    result = (QA_PROMPT | llm).invoke(
+        {
+            "context": context,
+            "question": query,
+            "chat_history": chat_history,
+        }
+    )
+    answer = clean_llm_output(getattr(result, "content", str(result)))
+    usage_metadata = getattr(result, "usage_metadata", None)
+    sources = extract_sources_from_documents(docs)
+    return answer, usage_metadata, sources
 
 
 def clean_llm_output(text: str) -> str:

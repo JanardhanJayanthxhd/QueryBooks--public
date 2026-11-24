@@ -1,11 +1,14 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
-class Query(BaseModel):
-    """Pydantic model for representing a user query.
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1)
 
-    Attributes:
-        query (str): The search string or question provided by the user. Must not be empty.
-    """
 
-    query: str = Field(min_length=3)
+class ChatRequest(BaseModel):
+    query: str = Field(min_length=1)
+    book_id: int
+    history: list[ChatHistoryItem] = Field(default_factory=list)

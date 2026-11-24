@@ -57,9 +57,13 @@ async def upload_pdf_to_db(
 
     try:
         contents = await file.read()
-        file_add_response = data_service.add_pdf_as_embedding(
+        result = data_service.add_pdf_as_embedding(
             content=contents, filename=file.filename, user_id=current_user.id
         )
+        if isinstance(result, tuple):
+            file_add_response = result[0]
+        else:
+            file_add_response = result
         return APIResponse(
             response=ResponseType.SUCCESS,
             message={

@@ -1,5 +1,3 @@
-from typing import LiteralString
-
 import psycopg
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -30,13 +28,6 @@ class DataRepository(AbstractDataRepo):
         self.chunk_overlap: int = chunk_overlap
         self.__connection: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
 
-    def __get_filter_metadata_by_hash_sql_query(self) -> LiteralString:
-        return """
-            SELECT id, document, cmetadata
-            FROM langchain_pg_embedding
-            WHERE cmetadata->>'hash' = %s
-        """
-
     @property
     def vector_store(self):
         """Returns an instance of the Vector Store"""
@@ -44,11 +35,7 @@ class DataRepository(AbstractDataRepo):
 
     @property
     def text_splitter(self):
-        """Create a predefined document chunker using RecursiveCharacter strategies.
-
-        Returns:
-            RecursiveCharacterTextSplitter: Scaled for context windows defined in __init__.
-        """
+        """Create a document chunker for PDF content."""
         return RecursiveCharacterTextSplitter(
             chunk_size=self.chunk_size,
             chunk_overlap=self.chunk_overlap,
@@ -56,35 +43,47 @@ class DataRepository(AbstractDataRepo):
             separators=["\n\n", "\n", " ", ""],
         )
 
-    def check_existing_hash(self, hash: str) -> bool:
-        """Query pgvector directly using raw cursors to verify a document's presence.
-
-        Uses explicit raw PostgreSQL queries to scan `langchain_pg_embedding` metadata,
-        deduplicating inputs based on pre-calculated file content hashing.
-
-        Args:
-            hash (str): The target SHA digest string embedded in metadata.
-
-        Returns:
-            bool: True if the uploaded file signature already exists within the system's vector database.
-        """
+    def check_existing_hash(self, hash: str, user_id: int) -> bool:
+        """Check whether a document hash already exists for a user in the vector store."""
         pg_connection = self.__connection.replace(
             "postgresql+psycopg://", "postgresql://"
         )
         try:
             with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
-                cur.execute(self.__get_filter_metadata_by_hash_sql_query(), (hash,))
+                cur.execute(
+                    """
+                    SELECT e.id
+                    FROM langchain_pg_embedding e
+                    WHERE e.cmetadata->>'hash' = %s
+                      AND (e.cmetadata->>'user_id')::int = %s
+                    """,
+                    (hash, user_id),
+                )
                 results = cur.fetchall()
-                exists = len(results) > 0
-                return exists
-        except Exception as e:
-            logger.error(f"Error: {e}")
+                return len(results) > 0
+        except Exception:
+            logger.exception("Error while checking existing hash")
             return False
 
     def add_documents(self, documents: list[Document]):
-        """Append parsed LangChain documents to the overarching vector store instance.
-
-        Args:
-            documents (list[Document]): Pre-chunked documents containing metadata.
-        """
+        """Append parsed LangChain documents to the vector store."""
         self.vector_store.add_documents(documents)
+
+    def delete_documents_by_book_id(self, book_id: int, user_id: int) -> None:
+        """Delete all vector chunks associated with a book for a user."""
+        pg_connection = self.__connection.replace(
+            "postgresql+psycopg://", "postgresql://"
+        )
+        try:
+            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    DELETE FROM langchain_pg_embedding e
+                    WHERE e.cmetadata @> %s::jsonb
+                    """,
+                    (f'{{"book_id": {book_id}, "user_id": {user_id}}}',),
+                )
+                conn.commit()
+        except Exception:
+            logger.exception("Error while deleting book embeddings")
+            raise

@@ -1,10 +1,5 @@
-from src.core.constants import HISTORY
 from src.interface.ai_service import AbstractAIService
-from src.services.ai_utility import (
-    clean_llm_output,
-    get_conversational_rag_chain,
-    update_history,
-)
+from src.services.ai_utility import build_chat_history_messages, generate_book_chat_response
 
 
 # Used as template: Template Method Design Pattern
@@ -12,21 +7,17 @@ class BaseAIService(AbstractAIService):
     def __init__(self) -> None:
         pass
 
-    def chat(self, query: str, user_id: int) -> tuple:
-        result = self._invoke_conv_rag_chain(query=query, user_id=user_id)
-        cleaned_result = clean_llm_output(result.content)
-        self._update_history(cleaned_result=cleaned_result, query=query)
-        return cleaned_result, self._get_token_cost(
-            usage_metadata=result.usage_metadata
+    def chat(
+        self, query: str, user_id: int, book_id: int, history: list | None = None
+    ) -> tuple:
+        chat_history = build_chat_history_messages(history)
+        answer, usage_metadata, sources = generate_book_chat_response(
+            query=query,
+            user_id=user_id,
+            book_id=book_id,
+            chat_history=chat_history,
         )
-
-    def _update_history(self, cleaned_result: str, query: str):
-        update_history(result=cleaned_result, query=query)
-
-    def _invoke_conv_rag_chain(self, query: str, user_id: int):
-        return get_conversational_rag_chain().invoke(
-            {"question": query, "chat_history": HISTORY, "user_id": user_id}
-        )
+        return answer, self._get_token_cost(usage_metadata=usage_metadata), sources
 
     def _get_token_cost(self, usage_metadata: dict | None):
         pass

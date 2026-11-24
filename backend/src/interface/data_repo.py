@@ -16,15 +16,9 @@ class AbstractDataRepo(ABC):
         """
 
     @abstractmethod
-    def check_existing_hash(self, hash: str) -> bool:
-        """Query pgvector directly using raw cursors to verify a document's presence.
+    def check_existing_hash(self, hash: str, user_id: int) -> bool:
+        """Check whether a document hash already exists for a user in the vector store."""
 
-        Uses explicit raw PostgreSQL queries to scan `langchain_pg_embedding` metadata,
-        deduplicating inputs based on pre-calculated file content hashing.
-
-        Args:
-            hash (str): The target SHA digest string embedded in metadata.
-
-        Returns:
-            bool: True if the uploaded file signature already exists within the system's vector database.
-        """
+    @abstractmethod
+    def delete_documents_by_book_id(self, book_id: int, user_id: int) -> None:
+        """Delete all vector chunks associated with a book for a user."""

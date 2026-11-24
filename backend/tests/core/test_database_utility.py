@@ -149,19 +149,21 @@ class TestFileUpload:
         from src.services.data_service import DataService
 
         mock_check_hash.return_value = False
-        mock_docs = [Document(page_content="Test", metadata={})]
-        mock_get_docs.return_value = mock_docs
+        mock_docs = [Document(page_content="Test", metadata={"book_id": 1})]
+        mock_get_docs.return_value = (mock_docs, 1)
 
         mock_store = MagicMock()
         mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         repo = DataRepository()
         service = DataService(repo=repo)
-        result = service.add_pdf_as_embedding(
+        message, page_count, chunk_count = service.add_pdf_as_embedding(
             content=b"PDF content", filename="test.pdf", user_id=1
         )
 
-        assert result.endswith("added successfully")
+        assert message.endswith("added successfully")
+        assert page_count == 1
+        assert chunk_count == 1
 
     @patch("src.repository.data_repo.DataRepository.check_existing_hash")
     def test_add_file_as_embedding_duplicate(self, mock_check_hash):
@@ -173,11 +175,13 @@ class TestFileUpload:
 
         repo = DataRepository()
         service = DataService(repo=repo)
-        result = service.add_pdf_as_embedding(
+        message, page_count, chunk_count = service.add_pdf_as_embedding(
             content=b"PDF content", filename="duplicate.pdf", user_id=1
         )
 
-        assert "already exists" in result
+        assert "already exists" in message
+        assert page_count == 0
+        assert chunk_count == 0
 
     @patch("src.services.data_utility.PyMuPDFLoader")
     def test_get_documents_from_file_content(self, mock_loader):
@@ -187,7 +191,7 @@ class TestFileUpload:
         from src.services.data_utility import get_documents_from_file_content
 
         mock_loader_instance = MagicMock()
-        mock_doc = Document(page_content="PDF text", metadata={})
+        mock_doc = Document(page_content="PDF text", metadata={"page": 0})
         mock_loader_instance.load.return_value = [mock_doc]
         mock_loader.return_value = mock_loader_instance
 
@@ -195,16 +199,20 @@ class TestFileUpload:
             chunk_size=1000, chunk_overlap=200
         )
         contents = b"%PDF-1.4 content"
-        result = get_documents_from_file_content(
-            contents, "test.pdf", user_id=1, text_splitter=text_splitter
+        docs, page_count = get_documents_from_file_content(
+            contents, "test.pdf", user_id=1, book_id=10, text_splitter=text_splitter
         )
 
-        assert result is not None
-        assert len(result) > 0
+        assert docs is not None
+        assert len(docs) > 0
+        assert page_count == 1
+        assert docs[0].metadata["book_id"] == 10
+        assert docs[0].metadata["user_id"] == 1
 
     @patch("src.services.data_utility.PyMuPDFLoader")
     def test_get_documents_from_file_content_error(self, mock_loader):
         """Test error handling in document extraction"""
+        import pytest
         from langchain_text_splitters import RecursiveCharacterTextSplitter
 
         from src.services.data_utility import get_documents_from_file_content
@@ -215,11 +223,10 @@ class TestFileUpload:
             chunk_size=1000, chunk_overlap=200
         )
         contents = b"Invalid PDF"
-        result = get_documents_from_file_content(
-            contents, "bad.pdf", user_id=1, text_splitter=text_splitter
-        )
-
-        assert result is None
+        with pytest.raises(Exception):
+            get_documents_from_file_content(
+                contents, "bad.pdf", user_id=1, book_id=10, text_splitter=text_splitter
+            )
 
 
 class TestHashChecking:
@@ -241,7 +248,7 @@ class TestHashChecking:
         mock_connect.return_value.__exit__ = MagicMock(return_value=None)
 
         repo = DataRepository()
-        result = repo.check_existing_hash("existing_hash")
+        result = repo.check_existing_hash("existing_hash", user_id=1)
 
         assert result is True
 
@@ -261,7 +268,7 @@ class TestHashChecking:
         mock_connect.return_value.__exit__ = MagicMock(return_value=None)
 
         repo = DataRepository()
-        result = repo.check_existing_hash("nonexistent_hash")
+        result = repo.check_existing_hash("nonexistent_hash", user_id=1)
 
         assert result is False
 
@@ -273,7 +280,7 @@ class TestHashChecking:
         mock_connect.side_effect = Exception("Connection failed")
 
         repo = DataRepository()
-        result = repo.check_existing_hash("any_hash")
+        result = repo.check_existing_hash("any_hash", user_id=1)
 
         # Should return False on error
         assert result is False

@@ -105,15 +105,13 @@ class TestUserAuthentication:
         from unittest.mock import MagicMock
 
         from src.api.main import app
-        from src.api.routes.chat import get_cache_service
         from src.factory import get_ai_service
 
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = "cached response"
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
-        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
+        mock_ai_svc = MagicMock()
+        mock_ai_svc.chat.return_value = ("ok", "0.0", [])
+        app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
-        query_data = {"query": "test query"}
+        query_data = {"query": "test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         # Should not get 401 Unauthorized
@@ -122,7 +120,7 @@ class TestUserAuthentication:
 
     def test_missing_token_fails(self, client):
         """Test that missing token returns 401"""
-        query_data = {"query": "test query"}
+        query_data = {"query": "test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -130,7 +128,7 @@ class TestUserAuthentication:
     def test_invalid_token_fails(self, client):
         """Test that invalid token returns 401"""
         invalid_headers = {"Authorization": "Bearer invalid_token_here"}
-        query_data = {"query": "test query"}
+        query_data = {"query": "test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data, headers=invalid_headers)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -138,7 +136,7 @@ class TestUserAuthentication:
     def test_malformed_auth_header_fails(self, client):
         """Test that malformed authorization header fails"""
         malformed_headers = {"Authorization": "InvalidFormat token"}
-        query_data = {"query": "test query"}
+        query_data = {"query": "test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data, headers=malformed_headers)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED

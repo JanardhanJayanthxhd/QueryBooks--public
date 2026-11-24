@@ -5,137 +5,102 @@ from langchain_core.documents import Document
 
 
 class TestChatEndpoint:
-    """Tests for chat endpoint with RAG"""
+    """Tests for per-book chat endpoint with RAG"""
 
     def test_chat_query_success(self, client, auth_headers, test_user):
         """Test successful chat query with RAG"""
         from src.api.main import app
-        from src.api.routes.chat import get_cache_service
         from src.factory import get_ai_service
-
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = None
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
 
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.return_value = (
             "Based on your documents, the answer is...",
             "0.001",
+            [{"page": 1, "source": "test.pdf", "book_id": 1}],
         )
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
-        query_data = {"query": "What does my document say?"}
+        query_data = {"query": "What does my document say?", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data["response"] == "success"
-        assert "query response" in data["message"]
+        assert data["message"]["answer"] == "Based on your documents, the answer is..."
         assert "token cost" in data["message"]
         assert "response time" in data["message"]
+        assert data["message"]["sources"][0]["page"] == 1
 
-    def test_chat_query_from_cache(self, client, auth_headers):
-        """Test chat query returns cached response"""
+    def test_chat_query_uses_request_history(self, client, auth_headers):
+        """Test chat query forwards book_id and history to AI service"""
         from src.api.main import app
-        from src.api.routes.chat import get_cache_service
         from src.factory import get_ai_service
 
-        cached_response = "This is a cached response"
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = cached_response
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
-        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
+        mock_ai_svc = MagicMock()
+        mock_ai_svc.chat.return_value = ("Answer", "0.001", [])
+        app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
-        query_data = {"query": "Cached question"}
+        query_data = {
+            "query": "Follow up question",
+            "book_id": 42,
+            "history": [
+                {"role": "user", "content": "Hi"},
+                {"role": "assistant", "content": "Hello"},
+            ],
+        }
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         assert response.status_code == status.HTTP_200_OK
-        data = response.json()
-        assert data["response"] == "success"
-        assert data["message"]["query response"] == cached_response
-        assert "response time" in data["message"]
-        # Token cost should not be present for cached responses
-        assert "token cost" not in data["message"]
+        mock_ai_svc.chat.assert_called_once()
+        kwargs = mock_ai_svc.chat.call_args.kwargs
+        assert kwargs["book_id"] == 42
+        assert len(kwargs["history"]) == 2
 
     def test_chat_query_without_auth_fails(self, client):
         """Test chat query without authentication"""
-        query_data = {"query": "Test query"}
+        query_data = {"query": "Test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    def test_chat_query_missing_query_field(self, client, auth_headers):
-        """Test chat query without query field"""
-        response = client.post("/chat", json={}, headers=auth_headers)
+    def test_chat_query_missing_fields(self, client, auth_headers):
+        """Test chat query without required fields"""
+        response = client.post("/chat", json={"query": "hi"}, headers=auth_headers)
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
     def test_chat_query_rag_error(self, client, auth_headers):
         """Test chat query when AI service fails"""
         from src.api.main import app
-        from src.api.routes.chat import get_cache_service
         from src.factory import get_ai_service
-
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = None
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
 
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.side_effect = Exception("RAG error")
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
-        query_data = {"query": "Test query"}
+        query_data = {"query": "Test query", "book_id": 1, "history": []}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
         assert "Error while chatting with AI" in response.json()["message"]
 
-    def test_chat_query_saves_to_cache(self, client, auth_headers):
-        """Test that successful query saves to cache"""
+    def test_chat_query_returns_sources(self, client, auth_headers):
+        """Test chat query includes sources with page numbers"""
         from src.api.main import app
-        from src.api.routes.chat import get_cache_service
         from src.factory import get_ai_service
 
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = None
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
-
+        sources = [{"page": 3, "source": "book.pdf", "book_id": 7}]
         mock_ai_svc = MagicMock()
-        mock_ai_svc.chat.return_value = ("New response", "0.001")
+        mock_ai_svc.chat.return_value = ("Answer", "0.02", sources)
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
-        query_data = {"query": "New query"}
-        response = client.post("/chat", json=query_data, headers=auth_headers)
-
-        assert response.status_code == status.HTTP_200_OK
-        # Verify save_to_cache was called on the cache service
-        mock_cache_svc.save_to_cache.assert_called_once()
-
-    def test_chat_query_with_long_context(self, client, auth_headers):
-        """Test chat query with long document context"""
-        from src.api.main import app
-        from src.api.routes.chat import get_cache_service
-        from src.factory import get_ai_service
-
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = None
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
-
-        mock_ai_svc = MagicMock()
-        mock_ai_svc.chat.return_value = (
-            "Response based on long documents",
-            "0.05",
-        )
-        app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
-
-        query_data = {"query": "Summarize all documents"}
+        query_data = {"query": "Summarize", "book_id": 7, "history": []}
         response = client.post("/chat", json=query_data, headers=auth_headers)
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        # Token cost expected
-        token_cost = float(data["message"]["token cost"])
-        assert token_cost > 0
+        assert data["message"]["sources"] == sources
+        assert float(data["message"]["token cost"]) > 0
 
 
 class TestRAGChainFunctions:
@@ -237,7 +202,7 @@ class TestRAGChainFunctions:
 
     @patch("src.factory.get_provider_factory")
     def test_contextualized_retrieval_user_filter(self, mock_get_factory):
-        """Test that retrieval filters by user_id"""
+        """Test that retrieval filters by user_id (legacy) or user/book when provided"""
         from src.services.ai_utility import contextualized_retrival
 
         mock_docs = [Document(page_content="User doc", metadata={"user_id": 123})]
@@ -247,9 +212,12 @@ class TestRAGChainFunctions:
         mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
         input_dict = {"question": "My documents", "chat_history": [], "user_id": 123}
-
         contextualized_retrival(input_dict)
-
-        # Verify filter was applied
         call_kwargs = mock_store.similarity_search.call_args.kwargs
         assert call_kwargs["filter"] == {"user_id": 123}
+
+        contextualized_retrival(
+            {"question": "Book docs", "chat_history": [], "user_id": 123, "book_id": 9}
+        )
+        call_kwargs = mock_store.similarity_search.call_args.kwargs
+        assert call_kwargs["filter"] == {"user_id": 123, "book_id": 9}
