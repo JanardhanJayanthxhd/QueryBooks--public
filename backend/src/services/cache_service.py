@@ -1,66 +1,127 @@
+import json
+import re
+from hashlib import sha256
+from typing import Any
+
+import redis
+
 from src.core.constants import settings
 from src.core.log import get_logger
-from src.core.utility import CacheDetails
-from src.interface.cache_repo import AbstractCacheRepo
-from src.interface.cache_service import AbstractCacheService
 
 logger = get_logger(__name__)
 
+CACHE_TTL_SECONDS = 86400  # 1 day
 
-class CacheService(AbstractCacheService):
-    """Business logic service for managing the retrieval and persistence of LLM responses.
 
-    Acts as an intermediary layer between the AI generation components and the
-    database repositories to offload repetitive database operations.
+def normalize_question(question: str) -> str:
+    """Normalize question text for stable cache key hashing."""
+    return re.sub(r"\s+", " ", question.strip().lower())
+
+
+def build_chat_cache_key(user_id: int, book_id: int, model: str, question: str) -> str:
+    """Build Redis key for a per-book, per-model chat question."""
+    normalized = normalize_question(question)
+    question_hash = sha256(normalized.encode("utf-8")).hexdigest()
+    return f"rag:{user_id}:{book_id}:{model}:{question_hash}"
+
+
+def build_book_cache_set_key(user_id: int, book_id: int) -> str:
+    """Redis set key tracking all cache keys for a user's book."""
+    return f"rag:{user_id}:{book_id}:keys"
+
+
+class RedisChatCacheService:
+    """Redis-backed cache for per-book chat responses.
+
+    All operations are best-effort: Redis failures are logged and treated as
+    cache misses/no-ops so chat and book operations never fail due to cache.
     """
 
-    def __init__(self, repo: AbstractCacheRepo) -> None:
-        """Initialize the CacheService.
+    def __init__(self) -> None:
+        self._client: redis.Redis | None = None
 
-        Args:
-            repo (AbstractCacheRepo): The abstract repository interface for caching operations.
-        """
-        self.repo = repo
+    def _get_client(self) -> redis.Redis | None:
+        if self._client is not None:
+            return self._client
+        try:
+            self._client = redis.Redis(
+                host=settings.REDIS_HOST,
+                port=settings.REDIS_PORT,
+                db=settings.REDIS_DB,
+                password=settings.REDIS_PASSWORD or None,
+                decode_responses=True,
+                socket_connect_timeout=0.5,
+                socket_timeout=0.5,
+            )
+        except Exception:
+            logger.exception("Failed to initialize Redis cache client")
+            self._client = None
+        return self._client
 
-    def save_to_cache(
+    def get_chat_response(
+        self, *, user_id: int, book_id: int, model: str, question: str
+    ) -> dict[str, Any] | None:
+        """Return cached full chat payload for a first-question cache hit, else None."""
+        try:
+            client = self._get_client()
+            if client is None:
+                return None
+            key = build_chat_cache_key(user_id, book_id, model, question)
+            cached = client.get(key)
+            if not cached:
+                return None
+            payload = json.loads(cached)
+            if not isinstance(payload, dict):
+                return None
+            logger.info("Chat cache hit for user_id=%s book_id=%s", user_id, book_id)
+            return payload
+        except Exception:
+            logger.exception(
+                "Redis cache get failed for user_id=%s book_id=%s", user_id, book_id
+            )
+            return None
+
+    def set_chat_response(
         self,
-        details: CacheDetails,
-        response: str,
-        idx: int = 0,
+        *,
+        user_id: int,
+        book_id: int,
+        model: str,
+        question: str,
+        payload: dict[str, Any],
     ) -> None:
-        """Save or logically update a cached LLM text generation sequence.
-
-        Args:
-            details (CacheDetails): Structural encapsulation of metadata including user ID.
-            response (str): The returned text completion to commit to cache.
-            idx (int, optional): Identifier for conversation turns. Defaults to 0.
-        """
-        existing_cache = self.repo.fetch_cache_by_prompt_and_response(
-            details=details, response=response, llm=settings.LLM_NAME, idx=idx
-        )
-        if existing_cache:
-            self.repo.update_cache(existing_cahce=existing_cache)
-        else:
-            self.repo.add_cache(
-                details=details, llm=settings.LLM_NAME, idx=idx, response=response
+        """Cache full chat payload with TTL and track key for book-level deletion."""
+        try:
+            client = self._get_client()
+            if client is None:
+                return
+            key = build_chat_cache_key(user_id, book_id, model, question)
+            set_key = build_book_cache_set_key(user_id, book_id)
+            value = json.dumps(payload)
+            pipe = client.pipeline()
+            pipe.set(key, value, ex=CACHE_TTL_SECONDS)
+            pipe.sadd(set_key, key)
+            pipe.expire(set_key, CACHE_TTL_SECONDS)
+            pipe.execute()
+        except Exception:
+            logger.exception(
+                "Redis cache set failed for user_id=%s book_id=%s", user_id, book_id
             )
 
-    def get_cached_response(
-        self,
-        details: CacheDetails,
-    ) -> str | None:
-        """Fetch an exactly matching previously stored response string.
-
-        Args:
-            details (CacheDetails): Metadata object specifying the database query parameters.
-
-        Returns:
-            Optional[str]: The raw response text on a cache hit, or None on a failure.
-        """
-        cached = self.repo.fetch_cache_by_prompt(details=details, llm=settings.LLM_NAME)
-        if cached:
-            logger.info(f"Cache HIT for user: {details.user_id}")
-            return cached.response
-
-        logger.info(f"Cache HIT for user: {details.user_id}")
-        return None
+    def delete_book_cache(self, *, user_id: int, book_id: int) -> None:
+        """Delete all tracked cache keys for a user's book (best-effort)."""
+        try:
+            client = self._get_client()
+            if client is None:
+                return
+            set_key = build_book_cache_set_key(user_id, book_id)
+            keys = list(client.smembers(set_key) or [])
+            pipe = client.pipeline()
+            if keys:
+                pipe.delete(*keys)
+            pipe.delete(set_key)
+            pipe.execute()
+        except Exception:
+            logger.exception(
+                "Redis cache delete failed for user_id=%s book_id=%s", user_id, book_id
+            )

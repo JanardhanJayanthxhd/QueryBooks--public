@@ -9,15 +9,22 @@ from src.interface.data_service import AbstractDataService
 from src.models.book import Book, BookUploadStatus
 from src.repository.book_repo import BookRepository
 from src.repository.data_repo import DataRepository
+from src.services.cache_service import RedisChatCacheService
 from src.services.data_service import DataService
 
 logger = get_logger(__name__)
 
 
 class BookService(AbstractBookService):
-    def __init__(self, repo: AbstractBookRepo, data_service: AbstractDataService) -> None:
+    def __init__(
+        self,
+        repo: AbstractBookRepo,
+        data_service: AbstractDataService,
+        cache_service: RedisChatCacheService | None = None,
+    ) -> None:
         self.repo = repo
         self.data_service = data_service
+        self.cache_service = cache_service or RedisChatCacheService()
 
     def create_processing_book(
         self,
@@ -50,7 +57,9 @@ class BookService(AbstractBookService):
     def get_book(self, book_id: int, user_id: int) -> Book:
         book = self.repo.get_book_by_id(book_id=book_id, user_id=user_id)
         if not book:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Book not found"
+            )
         return book
 
     def rename_book(self, book_id: int, user_id: int, title: str) -> Book:
@@ -60,12 +69,15 @@ class BookService(AbstractBookService):
 
     def delete_book(self, book_id: int, user_id: int) -> None:
         book = self.get_book(book_id=book_id, user_id=user_id)
-        # Delete chunks first, then DB row
+        # Delete chunks and cached chat responses first, then DB row
         self.data_service.delete_book_embeddings(book_id=book.id, user_id=user_id)
+        self.cache_service.delete_book_cache(user_id=user_id, book_id=book.id)
         self.repo.delete_book(book)
 
 
-def process_book_ingestion(book_id: int, user_id: int, content: bytes, filename: str) -> None:
+def process_book_ingestion(
+    book_id: int, user_id: int, content: bytes, filename: str
+) -> None:
     """Background task: ingest PDF and update book status."""
     db: Session = session_local()
     try:

@@ -139,30 +139,6 @@ class TestTimeUtilities:
         assert elapsed < 10
 
 
-class TestCacheDetails:
-    """Tests for CacheDetails data class"""
-
-    def test_cache_details_creation(self, test_db_session):
-        """Test creating CacheDetails instance"""
-        from src.core.utility import CacheDetails
-
-        details = CacheDetails(user_id=123, question="Test question")
-
-        assert details.user_id == 123
-        assert details.question == "Test question"
-
-    def test_cache_details_equality(self, test_db_session):
-        """Test CacheDetails equality"""
-        from src.core.utility import CacheDetails
-
-        details1 = CacheDetails(user_id=1, question="Q")
-        details2 = CacheDetails(user_id=1, question="Q")
-
-        # Should have same attributes
-        assert details1.user_id == details2.user_id
-        assert details1.question == details2.question
-
-
 class TestEnvironmentHelpers:
     """Tests for environment and configuration helpers"""
 

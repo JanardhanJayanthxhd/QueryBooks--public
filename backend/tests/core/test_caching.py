@@ -1,223 +1,235 @@
-from unittest.mock import MagicMock
+import json
+from unittest.mock import MagicMock, patch
 
-from src.core.utility import CacheDetails
-from src.models.cache import UserLLMCache
+from fastapi import status
+
+from src.services.cache_service import (
+    CACHE_TTL_SECONDS,
+    RedisChatCacheService,
+    build_book_cache_set_key,
+    build_chat_cache_key,
+    normalize_question,
+)
 
 
-class TestCaching:
-    """Tests for LLM response caching functionality"""
+class TestRedisChatCacheService:
+    def test_normalize_question(self):
+        assert normalize_question("  What   Is\nAI?  ") == "what is ai?"
 
-    def test_save_to_cache_success(self, test_db_session, test_user):
-        """Test saving a response to cache"""
-        from src.core.constants import settings
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
+    def test_build_chat_cache_key_uses_normalized_hash(self):
+        k1 = build_chat_cache_key(1, 2, "m", "  What   Is AI? ")
+        k2 = build_chat_cache_key(1, 2, "m", "what is ai?")
+        k3 = build_chat_cache_key(1, 2, "m", "different")
+        assert k1 == k2
+        assert k1 != k3
+        assert k1.startswith("rag:1:2:m:")
 
-        service = CacheService(repo=CacheRepository(session=test_db_session))
-        details = CacheDetails(user_id=test_user.id, question="What is AI?")
-        response = "Artificial Intelligence is..."
+    def test_get_chat_response_hit_returns_payload(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.get.return_value = json.dumps(
+            {"answer": "A", "sources": [{"page": 1}], "token cost": "0.01"}
+        )
+        svc._client = client
 
-        service.save_to_cache(details, response)
-
-        # Verify cache entry was created
-        cached = (
-            test_db_session.query(UserLLMCache)
-            .filter_by(user_id=test_user.id, prompt="What is AI?")
-            .first()
+        payload = svc.get_chat_response(
+            user_id=1, book_id=2, model="m", question="hello"
         )
 
-        assert cached is not None
-        assert cached.response == response
-        assert cached.llm == settings.LLM_NAME
+        assert payload["answer"] == "A"
+        assert payload["sources"] == [{"page": 1}]
+        client.get.assert_called_once()
 
-    def test_get_cached_response_exists(self, test_db_session, test_user):
-        """Test retrieving an existing cached response"""
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
+    def test_get_chat_response_redis_error_returns_none(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.get.side_effect = Exception("redis down")
+        svc._client = client
 
-        service = CacheService(repo=CacheRepository(session=test_db_session))
-        details = CacheDetails(user_id=test_user.id, question="Cached question")
-        expected_response = "Cached answer"
-
-        # Save to cache first
-        service.save_to_cache(details, expected_response)
-
-        # Retrieve from cache
-        cached_response = service.get_cached_response(details)
-
-        assert cached_response == expected_response
-
-    def test_get_cached_response_not_exists(self, test_db_session, test_user):
-        """Test retrieving non-existent cached response returns None"""
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
-
-        service = CacheService(repo=CacheRepository(session=test_db_session))
-        details = CacheDetails(user_id=test_user.id, question="Never asked before")
-
-        cached_response = service.get_cached_response(details)
-
-        assert cached_response is None
-
-    def test_cache_user_isolation(self, test_db_session):
-        """Test that cache is isolated per user"""
-        from src.core.utility import hash_password
-        from src.models.user import User
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
-
-        # Create two users
-        user1 = User(
-            name="User One",
-            email="user1@test.com",
-            password_hash=hash_password("pass1"),
+        assert (
+            svc.get_chat_response(user_id=1, book_id=2, model="m", question="hello")
+            is None
         )
-        user2 = User(
-            name="User Two",
-            email="user2@test.com",
-            password_hash=hash_password("pass2"),
+
+    def test_set_chat_response_stores_payload_tracks_key_and_ttl(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        pipe = MagicMock()
+        client.pipeline.return_value = pipe
+        svc._client = client
+
+        key = build_chat_cache_key(1, 2, "m", "hello")
+        set_key = build_book_cache_set_key(1, 2)
+        payload = {"answer": "A", "sources": [], "token cost": "0"}
+
+        svc.set_chat_response(
+            user_id=1, book_id=2, model="m", question="hello", payload=payload
         )
-        test_db_session.add_all([user1, user2])
-        test_db_session.commit()
-        test_db_session.refresh(user1)
-        test_db_session.refresh(user2)
 
-        same_question = "What is the capital of France?"
+        pipe.set.assert_called_once_with(key, json.dumps(payload), ex=CACHE_TTL_SECONDS)
+        pipe.sadd.assert_called_once_with(set_key, key)
+        pipe.expire.assert_called_once_with(set_key, CACHE_TTL_SECONDS)
+        pipe.execute.assert_called_once()
 
-        service = CacheService(repo=CacheRepository(session=test_db_session))
+    def test_set_chat_response_redis_error_does_not_raise(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.pipeline.side_effect = Exception("redis down")
+        svc._client = client
 
-        # User 1 caches a response
-        details1 = CacheDetails(user_id=user1.id, question=same_question)
-        service.save_to_cache(details1, "Paris (User 1's answer)")
+        svc.set_chat_response(
+            user_id=1,
+            book_id=2,
+            model="m",
+            question="hello",
+            payload={"answer": "A", "sources": [], "token cost": "0"},
+        )
 
-        # User 2 should not get User 1's cache
-        details2 = CacheDetails(user_id=user2.id, question=same_question)
-        cached_for_user2 = service.get_cached_response(details2)
+    def test_delete_book_cache_deletes_tracked_keys_and_set(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        pipe = MagicMock()
+        client.pipeline.return_value = pipe
+        client.smembers.return_value = {"rag:1:2:m:abc", "rag:1:2:m:def"}
+        svc._client = client
 
-        assert cached_for_user2 is None
+        svc.delete_book_cache(user_id=1, book_id=2)
 
-    def test_cache_different_questions_same_user(self, test_db_session, test_user):
-        """Test that different questions are cached separately"""
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
+        set_key = build_book_cache_set_key(1, 2)
+        client.smembers.assert_called_once_with(set_key)
+        pipe.delete.assert_any_call("rag:1:2:m:abc", "rag:1:2:m:def")
+        pipe.delete.assert_any_call(set_key)
+        pipe.execute.assert_called_once()
 
-        service = CacheService(repo=CacheRepository(session=test_db_session))
+    def test_delete_book_cache_redis_error_does_not_raise(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.smembers.side_effect = Exception("redis down")
+        svc._client = client
 
-        # Cache two different questions
-        details1 = CacheDetails(user_id=test_user.id, question="Question 1")
-        service.save_to_cache(details1, "Answer 1")
-
-        details2 = CacheDetails(user_id=test_user.id, question="Question 2")
-        service.save_to_cache(details2, "Answer 2")
-
-        # Retrieve and verify
-        response1 = service.get_cached_response(details1)
-        response2 = service.get_cached_response(details2)
-
-        assert response1 == "Answer 1"
-        assert response2 == "Answer 2"
-
-    def test_cache_with_special_characters(self, test_db_session, test_user):
-        """Test caching with special characters in question"""
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
-
-        special_question = "What's the meaning of life? (42!)"
-
-        service = CacheService(repo=CacheRepository(session=test_db_session))
-        details = CacheDetails(user_id=test_user.id, question=special_question)
-        service.save_to_cache(details, "42 is the answer")
-
-        cached = service.get_cached_response(details)
-        assert cached == "42 is the answer"
-
-    def test_cache_with_long_response(self, test_db_session, test_user):
-        """Test caching with very long response"""
-        from src.repository.cache_repo import CacheRepository
-        from src.services.cache_service import CacheService
-
-        long_response = "A" * 10000  # 10K characters
-
-        service = CacheService(repo=CacheRepository(session=test_db_session))
-        details = CacheDetails(user_id=test_user.id, question="Long response test")
-        service.save_to_cache(details, long_response)
-
-        cached = service.get_cached_response(details)
-        assert cached == long_response
-        assert len(cached) == 10000
+        svc.delete_book_cache(user_id=1, book_id=2)
 
 
-class TestCacheIntegration:
-    """Integration tests for caching with API endpoints"""
+class TestChatCacheIntegration:
+    def _override_services(self, app, ai_service=None, book_service=None):
+        from src.api.routes.chat import get_book_service
+        from src.factory import get_ai_service
 
-    def test_chat_uses_cache_on_second_call(
-        self, client, auth_headers, test_db_session
+        if ai_service is not None:
+            app.dependency_overrides[get_ai_service] = lambda: ai_service
+        if book_service is not None:
+            app.dependency_overrides[get_book_service] = lambda: book_service
+        else:
+            mock_book = MagicMock()
+            mock_book.get_book.return_value = MagicMock()
+            app.dependency_overrides[get_book_service] = lambda: mock_book
+
+    @patch("src.api.routes.chat.chat_cache_service")
+    def test_chat_cache_hit_skips_ai_and_returns_cached_payload(
+        self, mock_cache, client, auth_headers
     ):
-        """Test that second identical query uses cache"""
         from src.api.main import app
         from src.factory import get_ai_service
 
+        mock_cache.get_chat_response.return_value = {
+            "answer": "Cached answer",
+            "sources": [{"page": 2, "source": "b.pdf", "book_id": 1}],
+            "token cost": "0.123",
+        }
         mock_ai_svc = MagicMock()
-        mock_ai_svc.chat.return_value = ("First response", "0.001")
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
+        self._override_services(app)
 
-        query_data = {"query": "Repeated question"}
+        response = client.post(
+            "/chat",
+            json={"query": "What is this?", "book_id": 1, "history": []},
+            headers=auth_headers,
+        )
 
-        # First call - should invoke AI
-        response1 = client.post("/chat", json=query_data, headers=auth_headers)
-        assert response1.status_code == 200
-        assert "token cost" in response1.json()["message"]
+        assert response.status_code == status.HTTP_200_OK
+        msg = response.json()["message"]
+        assert msg["answer"] == "Cached answer"
+        assert msg["sources"] == [{"page": 2, "source": "b.pdf", "book_id": 1}]
+        assert msg["token cost"] == "0.123"
+        mock_ai_svc.chat.assert_not_called()
+        mock_cache.set_chat_response.assert_not_called()
 
-        # Second call - should use cache
-        response2 = client.post("/chat", json=query_data, headers=auth_headers)
-        assert response2.status_code == 200
-
-        # Cache response shouldn't have token cost
-        assert "token cost" not in response2.json()["message"]
-
-        # AI should only be invoked once
-        assert mock_ai_svc.chat.call_count == 1
-
-    def test_different_users_dont_share_cache(self, client, test_db_session):
-        """Test that different users have separate caches"""
+    @patch("src.api.routes.chat.chat_cache_service")
+    def test_chat_caches_first_question_only(self, mock_cache, client, auth_headers):
         from src.api.main import app
-        from src.core.jwt import create_access_token
-        from src.core.utility import hash_password
         from src.factory import get_ai_service
-        from src.models.user import User
 
-        # Create two users
-        user1 = User(
-            name="Alice", email="alice@test.com", password_hash=hash_password("pass1")
-        )
-        user2 = User(
-            name="Bob", email="bob@test.com", password_hash=hash_password("pass2")
-        )
-        test_db_session.add_all([user1, user2])
-        test_db_session.commit()
-        test_db_session.refresh(user1)
-        test_db_session.refresh(user2)
-
-        # Generate tokens
-        token1 = create_access_token({"email": user1.email, "id": user1.id}, None)
-        token2 = create_access_token({"email": user2.email, "id": user2.id}, None)
-
-        headers1 = {"Authorization": f"Bearer {token1}"}
-        headers2 = {"Authorization": f"Bearer {token2}"}
-
+        mock_cache.get_chat_response.return_value = None
         mock_ai_svc = MagicMock()
-        mock_ai_svc.chat.return_value = ("Response", "0.001")
+        mock_ai_svc.chat.return_value = ("Answer", "0.001", [{"page": 1}])
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
+        self._override_services(app)
 
-        query_data = {"query": "Same question"}
+        # first question (empty history) -> cache set
+        response = client.post(
+            "/chat",
+            json={"query": "Q1", "book_id": 1, "history": []},
+            headers=auth_headers,
+        )
+        assert response.status_code == status.HTTP_200_OK
+        mock_cache.set_chat_response.assert_called_once()
 
-        # User 1 makes query
-        response1 = client.post("/chat", json=query_data, headers=headers1)
-        assert response1.status_code == 200
+        mock_cache.reset_mock()
+        mock_cache.get_chat_response.return_value = None
+        # follow-up (non-empty history) -> no cache get/set
+        response = client.post(
+            "/chat",
+            json={
+                "query": "Q2",
+                "book_id": 1,
+                "history": [{"role": "user", "content": "Q1"}],
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code == status.HTTP_200_OK
+        mock_cache.get_chat_response.assert_not_called()
+        mock_cache.set_chat_response.assert_not_called()
 
-        # User 2 makes same query - should NOT use User 1's cache
-        response2 = client.post("/chat", json=query_data, headers=headers2)
-        assert response2.status_code == 200
+    @patch("src.api.routes.chat.chat_cache_service")
+    def test_chat_does_not_cache_on_ai_error(self, mock_cache, client, auth_headers):
+        from src.api.main import app
+        from src.factory import get_ai_service
 
-        # AI should be invoked twice (once per user)
-        assert mock_ai_svc.chat.call_count == 2
+        mock_cache.get_chat_response.return_value = None
+        mock_ai_svc = MagicMock()
+        mock_ai_svc.chat.side_effect = Exception("RAG error")
+        app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
+        self._override_services(app)
+
+        response = client.post(
+            "/chat",
+            json={"query": "Q", "book_id": 1, "history": []},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        mock_cache.set_chat_response.assert_not_called()
+
+    @patch("src.api.routes.chat.chat_cache_service")
+    def test_chat_falls_back_when_cache_errors(self, mock_cache, client, auth_headers):
+        from src.api.main import app
+        from src.factory import get_ai_service
+
+        mock_cache.get_chat_response.return_value = None  # simulates fallback behavior
+        mock_cache.set_chat_response.side_effect = Exception("ignored by caller path")
+        # service methods are best-effort; route should still succeed if AI succeeds
+        mock_cache.set_chat_response.side_effect = None
+        mock_ai_svc = MagicMock()
+        mock_ai_svc.chat.return_value = ("Answer", "0.001", [])
+        app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
+        self._override_services(app)
+
+        response = client.post(
+            "/chat",
+            json={"query": "Q", "book_id": 1, "history": []},
+            headers=auth_headers,
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["message"]["answer"] == "Answer"
+

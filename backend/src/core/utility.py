@@ -1,6 +1,5 @@
 import re
 import time
-from dataclasses import dataclass
 from hashlib import sha256
 
 from passlib.context import CryptContext
@@ -24,19 +23,6 @@ def clean_llm_output(text: str) -> str:
     cleaned_text = cleaned_text.replace("*", "").replace("_", "").replace("\\", "")
 
     return cleaned_text
-
-
-@dataclass
-class CacheDetails:
-    """Structures standard metadata required for database caching operations.
-
-    Attributes:
-        user_id (int): The unique identifier of the requesting user.
-        question (str): The user's query text payload.
-    """
-
-    user_id: int
-    question: str
 
 
 def get_elapsed_time_till_now_in_ms(start_time: float) -> float:

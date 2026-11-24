@@ -61,6 +61,12 @@ class Settings(BaseSettings, metaclass=Singleton):
         default="http://localhost:11434", alias="OLLAMA_BASE_URL"
     )
 
+    # redis cache (Redis-only caching; failures must not break chat)
+    REDIS_HOST: str = Field(alias="REDIS_HOST")
+    REDIS_PORT: int = Field(alias="REDIS_PORT")
+    REDIS_DB: int = Field(alias="REDIS_DB")
+    REDIS_PASSWORD: str = Field(alias="REDIS_PASSWORD")
+
     LLM_NAME: str | None = None
 
     @model_validator(mode="after")

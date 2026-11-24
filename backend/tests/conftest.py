@@ -33,7 +33,6 @@ def test_db_engine():
     )
 
     import src.models.book  # noqa: F401
-    import src.models.cache  # noqa: F401
     import src.models.user  # noqa: F401
     from src.models.base import Base
 

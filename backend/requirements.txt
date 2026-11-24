@@ -165,6 +165,7 @@ pytz==2026.1.post1
 pywin32==311; sys_platform == "win32"
 pywin32-ctypes==0.2.3
 pyyaml==6.0.3
+redis==5.2.1
 referencing==0.37.0
 regex==2026.4.4
 requests==2.33.0
