@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
 
-from src.design_patterns.singleton import Singleton
+from src.core.singleton import Singleton
 
 load_dotenv(dotenv_path=Path(__file__).parent.parent.parent / ".env")
 
