@@ -1,5 +1,8 @@
 from src.interface.ai_service import AbstractAIService
-from src.services.ai_utility import build_chat_history_messages, generate_book_chat_response
+from src.services.ai_utility import (
+    build_chat_history_messages,
+    generate_book_chat_response,
+)
 
 
 # Used as template: Template Method Design Pattern
