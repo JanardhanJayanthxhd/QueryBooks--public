@@ -42,7 +42,7 @@ async def search_from_db(
 ):
     """Performs a per-book chat query using RAG and request-provided history."""
     start_time: float = time.perf_counter()
-    logger.info("CURRENT USER EMAIL: %s", current_user.email)
+    logger.debug("CURRENT USER EMAIL: %s", current_user.email)
     try:
         book_service.get_book(book_id=request.book_id, user_id=current_user.id)
 
@@ -56,7 +56,6 @@ async def search_from_db(
                 question=request.query,
             )
             if cached is not None:
-                logger.info(f"Cache HIT: {cached}")
                 return APIResponse(
                     response=ResponseType.SUCCESS,
                     message={
