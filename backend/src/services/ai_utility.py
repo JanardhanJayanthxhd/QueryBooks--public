@@ -6,8 +6,10 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 
 from src.core.constants import CONNECTION, HISTORY, MODEL_COST_PER_MILLION_TOKENS
-from src.core.log import logger
+from src.core.log import get_logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
+
+logger = get_logger(__name__)
 
 
 def update_history(result: str, query: str):

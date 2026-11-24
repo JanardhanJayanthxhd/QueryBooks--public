@@ -27,6 +27,3 @@ def get_logger(name: str) -> logging.Logger:
         logging.Logger: The configured Logger object.
     """
     return logging.getLogger(name)
-
-
-logger = logging.getLogger(__name__)
