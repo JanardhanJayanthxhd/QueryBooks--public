@@ -5,25 +5,29 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 
-from src.core.constants import CONNECTION, HISTORY, MODEL_COST_PER_MILLION_TOKENS
+from src.core.constants import CONNECTION, MODEL_COST_PER_MILLION_TOKENS
 from src.core.log import get_logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
 
 logger = get_logger(__name__)
 
-
-def update_history(result: str, query: str):
-    """Append user query and AI response to global in-memory history."""
-    HISTORY.append(HumanMessage(query))
-    HISTORY.append(AIMessage(result))
+MAX_HISTORY_MESSAGES = 6
+MAX_HISTORY_MESSAGE_CHARS = 4000
+MAX_HISTORY_TOTAL_CHARS = 12000
 
 
 def build_chat_history_messages(history: list | None) -> list[BaseMessage]:
-    """Convert request/chat history items into LangChain messages."""
-    messages: list[BaseMessage] = []
+    """Convert request-provided chat history into LangChain messages.
+
+    Keeps only the most recent messages and caps per-message/total size to
+    avoid global in-memory state and bound prompt growth across workers.
+    """
     if not history:
-        return messages
-    for item in history:
+        return []
+
+    trimmed_items = list(history)[-MAX_HISTORY_MESSAGES:]
+    normalized: list[tuple[str, str]] = []
+    for item in trimmed_items:
         role = getattr(item, "role", None) or (
             item.get("role") if isinstance(item, dict) else None
         )
@@ -32,6 +36,21 @@ def build_chat_history_messages(history: list | None) -> list[BaseMessage]:
         )
         if not content or role not in {"user", "assistant"}:
             continue
+        text = str(content).strip()
+        if not text:
+            continue
+        if len(text) > MAX_HISTORY_MESSAGE_CHARS:
+            text = text[:MAX_HISTORY_MESSAGE_CHARS]
+        normalized.append((role, text))
+
+    # Enforce total size cap by dropping oldest retained messages first.
+    total_chars = sum(len(text) for _, text in normalized)
+    while normalized and total_chars > MAX_HISTORY_TOTAL_CHARS:
+        _, dropped = normalized.pop(0)
+        total_chars -= len(dropped)
+
+    messages: list[BaseMessage] = []
+    for role, content in normalized:
         if role == "user":
             messages.append(HumanMessage(content=content))
         else:

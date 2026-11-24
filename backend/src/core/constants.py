@@ -108,4 +108,3 @@ CONNECTION: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{set
 MODEL_COST_PER_MILLION_TOKENS: dict[str, dict[str, float]] = {
     "gpt-4o-mini": {"i": 0.15, "o": 0.60},
 }
-HISTORY: list = []

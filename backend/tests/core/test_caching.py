@@ -97,8 +97,12 @@ class TestRedisChatCacheService:
 
         set_key = build_book_cache_set_key(1, 2)
         client.smembers.assert_called_once_with(set_key)
-        pipe.delete.assert_any_call("rag:1:2:m:abc", "rag:1:2:m:def")
-        pipe.delete.assert_any_call(set_key)
+
+        delete_calls = pipe.delete.call_args_list
+        assert len(delete_calls) == 2
+        deleted_args = [set(call.args) for call in delete_calls]
+        assert {"rag:1:2:m:abc", "rag:1:2:m:def"} in deleted_args
+        assert {set_key} in deleted_args
         pipe.execute.assert_called_once()
 
     def test_delete_book_cache_redis_error_does_not_raise(self):

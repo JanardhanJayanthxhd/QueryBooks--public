@@ -47,18 +47,3 @@ class TestAIQueryUtils:
 
         # Check extra whitespace is normalized
         assert "  " not in cleaned
-
-    def test_update_history(self):
-        """Test conversation history update"""
-        from src.core.constants import HISTORY
-        from src.services.ai_utility import update_history
-
-        # Clear history
-        HISTORY.clear()
-
-        update_history("AI response", "User question")
-
-        # History should contain both messages
-        assert len(HISTORY) == 2
-        assert HISTORY[0].content == "User question"
-        assert HISTORY[1].content == "AI response"
