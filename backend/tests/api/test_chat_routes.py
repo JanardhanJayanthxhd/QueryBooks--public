@@ -10,14 +10,18 @@ class TestChatEndpoint:
     def test_chat_query_success(self, client, auth_headers, test_user):
         """Test successful chat query with RAG"""
         from src.api.main import app
+        from src.api.routes.chat import get_book_service
         from src.factory import get_ai_service
 
+        mock_book_svc = MagicMock()
+        mock_book_svc.get_book.return_value = MagicMock()
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.return_value = (
             "Based on your documents, the answer is...",
             "0.001",
             [{"page": 1, "source": "test.pdf", "book_id": 1}],
         )
+        app.dependency_overrides[get_book_service] = lambda: mock_book_svc
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
         query_data = {"query": "What does my document say?", "book_id": 1, "history": []}
@@ -30,14 +34,19 @@ class TestChatEndpoint:
         assert "token cost" in data["message"]
         assert "response time" in data["message"]
         assert data["message"]["sources"][0]["page"] == 1
+        mock_book_svc.get_book.assert_called_once_with(book_id=1, user_id=test_user.id)
 
     def test_chat_query_uses_request_history(self, client, auth_headers):
         """Test chat query forwards book_id and history to AI service"""
         from src.api.main import app
+        from src.api.routes.chat import get_book_service
         from src.factory import get_ai_service
 
+        mock_book_svc = MagicMock()
+        mock_book_svc.get_book.return_value = MagicMock()
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.return_value = ("Answer", "0.001", [])
+        app.dependency_overrides[get_book_service] = lambda: mock_book_svc
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
         query_data = {
@@ -72,10 +81,14 @@ class TestChatEndpoint:
     def test_chat_query_rag_error(self, client, auth_headers):
         """Test chat query when AI service fails"""
         from src.api.main import app
+        from src.api.routes.chat import get_book_service
         from src.factory import get_ai_service
 
+        mock_book_svc = MagicMock()
+        mock_book_svc.get_book.return_value = MagicMock()
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.side_effect = Exception("RAG error")
+        app.dependency_overrides[get_book_service] = lambda: mock_book_svc
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
         query_data = {"query": "Test query", "book_id": 1, "history": []}
@@ -87,11 +100,15 @@ class TestChatEndpoint:
     def test_chat_query_returns_sources(self, client, auth_headers):
         """Test chat query includes sources with page numbers"""
         from src.api.main import app
+        from src.api.routes.chat import get_book_service
         from src.factory import get_ai_service
 
+        mock_book_svc = MagicMock()
+        mock_book_svc.get_book.return_value = MagicMock()
         sources = [{"page": 3, "source": "book.pdf", "book_id": 7}]
         mock_ai_svc = MagicMock()
         mock_ai_svc.chat.return_value = ("Answer", "0.02", sources)
+        app.dependency_overrides[get_book_service] = lambda: mock_book_svc
         app.dependency_overrides[get_ai_service] = lambda: mock_ai_svc
 
         query_data = {"query": "Summarize", "book_id": 7, "history": []}
@@ -101,6 +118,7 @@ class TestChatEndpoint:
         data = response.json()
         assert data["message"]["sources"] == sources
         assert float(data["message"]["token cost"]) > 0
+        mock_book_svc.get_book.assert_called_once_with(book_id=7, user_id=1)
 
 
 class TestRAGChainFunctions:
