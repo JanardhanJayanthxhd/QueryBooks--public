@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ColorModes } from './constants';
+import type { ColorModes } from './types/constants';
 import type { JSX } from 'react';
 
 function App(): JSX.Element {
