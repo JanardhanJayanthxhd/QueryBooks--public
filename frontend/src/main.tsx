@@ -1,18 +1,18 @@
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import Layout from './Layout.tsx';
-import Home from './pages/Home/Home.tsx';
-import Chat from './pages/Chat/Chat.tsx';
-import Library from './pages/Library/Library.tsx';
-import Login from './pages/Login/Login.tsx';
-import Register from './pages/Register/Register.tsx';
+import Home from './pages/Home.tsx';
+import Chat from './pages/Chat.tsx';
+import Library from './pages/Library.tsx';
+import Login from './pages/Login.tsx';
+import Register from './pages/Register.tsx';
 import {
     createBrowserRouter,
     createRoutesFromElements,
     Route,
     RouterProvider,
 } from 'react-router';
-import Unauthorized from './pages/Unauthorized/Unauthorized.tsx';
+import Unauthorized from './pages/Unauthorized.tsx';
 
 const router = createBrowserRouter(
     createRoutesFromElements(
