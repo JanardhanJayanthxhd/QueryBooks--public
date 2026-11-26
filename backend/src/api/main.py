@@ -1,9 +1,11 @@
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api.routes import books, chat, data, user
 from src.core.config import lifespan
+from src.core.constants import settings
 from src.core.log import get_logger, setup_logging
 from src.exceptions.base import BaseAppException
 
@@ -14,6 +16,18 @@ app.include_router(user.user)
 app.include_router(data.data)
 app.include_router(books.books)
 app.include_router(chat.chat)
+
+origins = [
+    settings.FE_URL,
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.exception_handler(BaseAppException)

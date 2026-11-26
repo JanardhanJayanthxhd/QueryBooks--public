@@ -40,6 +40,7 @@ class Settings(BaseSettings, metaclass=Singleton):
     POSTGRESQL_PWD: str = Field(alias="POSTGRESQL_PWD")
     POSTGRESQL_HOST: str = Field(alias="POSTGRESQL_HOST")
     JWT_SECRET_KEY: str = Field(default="the-secret-key", alias="JWT_SECRET_KEY")
+    FE_URL: str = Field(alias="FE_URL")
 
     LLM_PROVIDER: Literal["openai", "ollama"] = Field(
         default="openai", alias="LLM_PROVIDER"
