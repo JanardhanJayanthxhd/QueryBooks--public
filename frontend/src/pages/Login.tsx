@@ -1,14 +1,25 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import type { JSX } from 'react/jsx-runtime';
 import useUser from '../hooks/User';
+import { loginUser } from '../api/requests';
+import { Navigate } from 'react-router';
 
 export default function Login(): JSX.Element {
-    const [username, setUsername] = useState<string>('');
+    const [emailID, setEmailID] = useState<string>('');
+    const [password, setPassword] = useState<string>('');
     const { user, setUser } = useUser();
 
-    function updateUserName(e: MouseEvent<HTMLButtonElement>) {
+    async function updateUserInfo(e: MouseEvent<HTMLButtonElement>) {
         e.preventDefault();
-        setUser({ name: username });
+        setUser({ email: emailID });
+        const result = await loginUser({
+            url: '/user/login',
+            body: { email: emailID, password: password },
+        });
+
+        if (!result) {
+            return <Navigate to={`library/${emailID}`} replace />;
+        }
     }
 
     useEffect(() => {
@@ -19,15 +30,29 @@ export default function Login(): JSX.Element {
         <>
             <h1>Login</h1>
             <br />
-            <label>username:</label>
-            <br />
-            <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="enter username"
-            />
-            <button onClick={updateUserName}>submit</button>
+            <p>
+                <label>email:</label>
+            </p>
+            <p>
+                <input
+                    type="email"
+                    value={emailID}
+                    onChange={(e) => setEmailID(e.target.value)}
+                    placeholder="enter username"
+                />
+            </p>
+            <p>
+                <label>Passsword:</label>
+            </p>
+            <p>
+                <input
+                    type="text"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="enter username"
+                />
+            </p>
+            <button onClick={updateUserInfo}>submit</button>
         </>
     );
 }
