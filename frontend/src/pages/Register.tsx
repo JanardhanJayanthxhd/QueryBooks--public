@@ -1,7 +1,7 @@
 import type { JSX } from 'react/jsx-runtime';
 import { useState, type MouseEvent } from 'react';
 import useUser from '../hooks/User';
-import { registerUser } from '../api/requests';
+import { registerUser } from '../api/authRequests';
 import { useNavigate } from 'react-router';
 
 export default function Register(): JSX.Element {
