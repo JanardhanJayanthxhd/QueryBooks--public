@@ -22,8 +22,8 @@ const router = createBrowserRouter(
             <Route path="auth/login" element={<Login />} />
             <Route path="auth/register" element={<Register />} />
             <Route element={<ProtectedRoute />}>
-                <Route path="library/:user_id" element={<Library />} />
-                <Route path="chat/:user_id" element={<Chat />} />
+                <Route path="library" element={<Library />} />
+                <Route path="chat" element={<Chat />} />
             </Route>
 
             <Route path="*" element={<Unauthorized />} />

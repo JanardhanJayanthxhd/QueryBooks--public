@@ -1,11 +1,10 @@
 import type { JSX } from 'react/jsx-runtime';
-import useUser from '../hooks/User';
 import { Navigate, Outlet } from 'react-router';
 
 const ProtectedRoute = (): JSX.Element => {
-    const { user } = useUser();
+    const isTokenAvailable = localStorage.getItem('access_token') !== null;
 
-    if (!user) {
+    if (!isTokenAvailable) {
         return <Navigate to="/auth/login" replace />;
     }
 
