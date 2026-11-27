@@ -1,9 +1,17 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { JSX } from 'react/jsx-runtime';
 import useUser from '../hooks/User';
 
 export default function Header(): JSX.Element {
-    const { user } = useUser();
+    const { user, setUser } = useUser();
+    const navigate = useNavigate();
+    const isAuthenticated = user !== null;
+
+    function logout() {
+        localStorage.removeItem('access_token');
+        setUser(null);
+        navigate('/', { replace: true });
+    }
 
     return (
         <>
@@ -12,12 +20,12 @@ export default function Header(): JSX.Element {
                     <li>
                         <Link to="/">Home</Link>
                     </li>
-                    {user?.name ? (
-                        <>
-                            <li>
-                                <Link to="/">logout</Link>
-                            </li>
-                        </>
+                    {isAuthenticated ? (
+                        <li>
+                            <button type="button" onClick={logout}>
+                                logout
+                            </button>
+                        </li>
                     ) : (
                         <>
                             <li>
@@ -28,13 +36,13 @@ export default function Header(): JSX.Element {
                             </li>
                         </>
                     )}
-                    {user?.name && (
+                    {isAuthenticated && (
                         <>
                             <li>
-                                <Link to="/chat/213234">chat</Link>
+                                <Link to="/chat">chat</Link>
                             </li>
                             <li>
-                                <Link to="/library/134">lib</Link>
+                                <Link to="/library">lib</Link>
                             </li>
                         </>
                     )}
