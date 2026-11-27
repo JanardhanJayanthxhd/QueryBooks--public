@@ -1,58 +1,59 @@
 import backendAPIInstance from './beClient';
+import {
+    UNKNOWN_ERROR_MESSAGE,
+    type AuthUser,
+} from '../types/constants';
 
-type LoginUserParams = {
-    url: string;
-    body: {
-        email: string;
-        password: string;
+type LoginCredentials = {
+    email: string;
+    password: string;
+};
+
+type RegisterCredentials = LoginCredentials & {
+    name: string;
+};
+
+type AuthCredentials = LoginCredentials | RegisterCredentials;
+type AuthEndpoint = '/user/login' | '/user/register';
+
+type AuthResponse = {
+    response: 'success';
+    message: {
+        token: string;
+        'user details': AuthUser;
     };
 };
 
-export async function loginUser(
-    loginParams: LoginUserParams,
-): Promise<string | null> {
+export type AuthResult =
+    | { success: true; user: AuthUser }
+    | { success: false; error: string };
+
+async function submitAuthRequest(
+    endpoint: AuthEndpoint,
+    credentials: AuthCredentials,
+): Promise<AuthResult> {
     try {
-        const result = await backendAPIInstance.post(
-            loginParams.url,
-            loginParams.body,
+        const { data } = await backendAPIInstance.post<AuthResponse>(
+            endpoint,
+            credentials,
         );
-        localStorage.setItem('access_token', result.data.message.token);
-        return null;
+
+        localStorage.setItem('access_token', data.message.token);
+        return { success: true, user: data.message['user details'] };
     } catch (error: unknown) {
-        const errMsg =
-            error instanceof Error
-                ? error.message
-                : 'An unknown error occurred';
-        console.error(errMsg);
-        return errMsg;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        console.error(message);
+        return { success: false, error: message };
     }
 }
 
-type RegisterUserParams = {
-    url: string;
-    body: {
-        name: string;
-        email: string;
-        password: string;
-    };
-};
+export function loginUser(credentials: LoginCredentials): Promise<AuthResult> {
+    return submitAuthRequest('/user/login', credentials);
+}
 
-export async function registerUser(
-    registerUser: RegisterUserParams,
-): Promise<string | null> {
-    try {
-        const result = await backendAPIInstance.post(
-            registerUser.url,
-            registerUser.body,
-        );
-        localStorage.setItem('access_token', result.data.message.token);
-        return null;
-    } catch (error: unknown) {
-        const errMsg =
-            error instanceof Error
-                ? error.message
-                : 'An unknown error occurred';
-        console.error(errMsg);
-        return errMsg;
-    }
+export function registerUser(
+    credentials: RegisterCredentials,
+): Promise<AuthResult> {
+    return submitAuthRequest('/user/register', credentials);
 }

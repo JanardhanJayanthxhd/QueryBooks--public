@@ -84,7 +84,13 @@ def login_user(
             data={"email": user.email, "id": user.id}, expires_delta=None
         )
         logger.debug(f"JWT TOKEN: {token}")
-        return APIResponse(response=ResponseType.SUCCESS, message={"token": token})
+        return APIResponse(
+            response=ResponseType.SUCCESS,
+            message={
+                "token": token,
+                "user details": UserResponse(name=user.name, email=user.email),
+            },
+        )
     except HTTPException:
         raise
     except BaseAppException:

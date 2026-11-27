@@ -1,5 +1,5 @@
 import type { JSX } from 'react/jsx-runtime';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import useUser from '../hooks/User';
 import { registerUser } from '../api/requests';
 import { useNavigate } from 'react-router';
@@ -8,38 +8,35 @@ export default function Register(): JSX.Element {
     const [emailID, setEmailID] = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const [username, setUsername] = useState<string>('');
-    const { user, setUser } = useUser();
+    const { setUser } = useUser();
     const navigate = useNavigate();
 
     async function registerWithUserInfo(e: MouseEvent<HTMLButtonElement>) {
         e.preventDefault();
         const result = await registerUser({
-            url: '/user/register',
-            body: { email: emailID, password: password, name: username },
+            email: emailID,
+            password,
+            name: username,
         });
 
-        if (result === null) {
-            setUser({ email: emailID, name: username });
-            navigate(`/library/${encodeURIComponent(emailID)}`, {
-                replace: true,
-            });
+        if (!result.success) {
+            return;
         }
-    }
 
-    useEffect(() => {
-        console.log('loggend in successfully as: ', user?.name);
-    }, [user]);
+        setUser(result.user);
+        navigate('/library', { replace: true });
+    }
 
     return (
         <>
-            <h1>Login</h1>
+            <h1>Register</h1>
             <br />
             <p>
                 <label>username:</label>
             </p>
             <p>
                 <input
-                    type="email"
+                    type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="enter username"
@@ -61,10 +58,10 @@ export default function Register(): JSX.Element {
             </p>
             <p>
                 <input
-                    type="text"
+                    type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="enter username"
+                    placeholder="enter password"
                 />
             </p>
             <button onClick={registerWithUserInfo}>submit</button>
