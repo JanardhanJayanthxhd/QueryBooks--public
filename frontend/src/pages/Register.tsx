@@ -20,7 +20,7 @@ export default function Register(): JSX.Element {
 
         if (result === null) {
             setUser({ email: emailID, name: username });
-            navigate('/auth/login', {
+            navigate(`/library/${encodeURIComponent(emailID)}`, {
                 replace: true,
             });
         }

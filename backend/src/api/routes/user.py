@@ -51,6 +51,9 @@ def register_user(
     """
     try:
         created_user = user_service.register_user(user=user_create)
+        token = create_access_token(
+            data={"email": created_user.email, "id": created_user.id}
+        )
         return APIResponse(
             response=ResponseType.SUCCESS,
             message={
@@ -58,6 +61,7 @@ def register_user(
                 "user details": UserResponse(
                     name=created_user.name, email=created_user.email
                 ),
+                "token": token,
             },
         )
     except BaseAppException:

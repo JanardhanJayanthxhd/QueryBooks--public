@@ -45,7 +45,7 @@ export async function registerUser(
             registerUser.url,
             registerUser.body,
         );
-        console.log(result);
+        localStorage.setItem('access_token', result.data.message.token);
         return null;
     } catch (error: unknown) {
         const errMsg =
