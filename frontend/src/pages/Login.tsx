@@ -2,28 +2,31 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import type { JSX } from 'react/jsx-runtime';
 import useUser from '../hooks/User';
 import { loginUser } from '../api/requests';
-import { Navigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 export default function Login(): JSX.Element {
     const [emailID, setEmailID] = useState<string>('');
     const [password, setPassword] = useState<string>('');
     const { user, setUser } = useUser();
+    const navigate = useNavigate();
 
-    async function updateUserInfo(e: MouseEvent<HTMLButtonElement>) {
+    async function loginWithUserInfo(e: MouseEvent<HTMLButtonElement>) {
         e.preventDefault();
-        setUser({ email: emailID });
         const result = await loginUser({
             url: '/user/login',
             body: { email: emailID, password: password },
         });
 
-        if (!result) {
-            return <Navigate to={`library/${emailID}`} replace />;
+        if (result === null) {
+            setUser({ email: emailID });
+            navigate(`/library/${encodeURIComponent(emailID)}`, {
+                replace: true,
+            });
         }
     }
 
     useEffect(() => {
-        console.log('loggend in successfully as: ', user?.name);
+        console.log('loggend in successfully as: ', user?.email);
     }, [user]);
 
     return (
@@ -52,7 +55,7 @@ export default function Login(): JSX.Element {
                     placeholder="enter username"
                 />
             </p>
-            <button onClick={updateUserInfo}>submit</button>
+            <button onClick={loginWithUserInfo}>submit</button>
         </>
     );
 }

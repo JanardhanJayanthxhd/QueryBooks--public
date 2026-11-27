@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt import create_access_token
@@ -95,5 +96,7 @@ def get_me(current_user: User = Depends(authenticate_user_from_token)):
     """Return current user's name and email."""
     return APIResponse(
         response=ResponseType.SUCCESS,
-        message=UserResponse(name=current_user.name, email=current_user.email).model_dump(),
+        message=UserResponse(
+            name=current_user.name, email=current_user.email
+        ).model_dump(),
     )

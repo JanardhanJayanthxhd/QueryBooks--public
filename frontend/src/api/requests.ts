@@ -16,11 +16,42 @@ export async function loginUser(
             loginParams.url,
             loginParams.body,
         );
+        localStorage.setItem('access_token', result.data.message.token);
+        return null;
+    } catch (error: unknown) {
+        const errMsg =
+            error instanceof Error
+                ? error.message
+                : 'An unknown error occurred';
+        console.error(errMsg);
+        return errMsg;
+    }
+}
+
+type RegisterUserParams = {
+    url: string;
+    body: {
+        name: string;
+        email: string;
+        password: string;
+    };
+};
+
+export async function registerUser(
+    registerUser: RegisterUserParams,
+): Promise<string | null> {
+    try {
+        const result = await backendAPIInstance.post(
+            registerUser.url,
+            registerUser.body,
+        );
         console.log(result);
         return null;
     } catch (error: unknown) {
         const errMsg =
-            error instanceof Error ? error.message : 'An unknown error occurred';
+            error instanceof Error
+                ? error.message
+                : 'An unknown error occurred';
         console.error(errMsg);
         return errMsg;
     }
