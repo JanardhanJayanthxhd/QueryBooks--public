@@ -9,6 +9,8 @@ type RenameBookTItleParams = BookParam & {
     title: string;
 };
 
+export type BookStatus = 'processing' | 'ready' | 'failed';
+
 export type Book = {
     id: number;
     title: string;
@@ -16,7 +18,7 @@ export type Book = {
     file_hash: string;
     page_count: number;
     chunk_count: number;
-    status: boolean;
+    status: BookStatus;
     created_at: string;
 };
 
@@ -24,10 +26,14 @@ export type BookResults =
     | { success: true; books: Book[] }
     | { success: false; error: string };
 
-type UploadBookResult = { success: true } | { success: false; error: string };
-
-type DeleteBookResults =
+type ActionResult =
     | { success: true; bookId: number }
+    | { success: false; error: string };
+
+type DeleteBookResults = ActionResult;
+type UploadBookResult = ActionResult;
+type GetBookByIDResults =
+    | { success: true; book: Book }
     | { success: false; error: string };
 
 type RenameBookTItleResults =
@@ -84,8 +90,22 @@ export async function uploadBook(file: File): Promise<UploadBookResult> {
     formData.append('file', file);
 
     try {
-        await backendAPIInstance.post('/books', formData);
-        return { success: true };
+        const resutl = await backendAPIInstance.post('/books', formData);
+        return { success: true, bookId: resutl.data.message['book_id'] };
+    } catch (error: unknown) {
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        console.error(message);
+        return { success: false, error: message };
+    }
+}
+
+export async function getBookById(
+    bookById: BookParam,
+): Promise<GetBookByIDResults> {
+    try {
+        const result = await backendAPIInstance.get(bookById.url);
+        return { success: true, book: result.data.message.book };
     } catch (error: unknown) {
         const message =
             error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;

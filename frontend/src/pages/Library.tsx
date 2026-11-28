@@ -6,7 +6,9 @@ import {
     uploadBook,
     deleteBook,
     renameBookTitle,
+    getBookById,
 } from '../api/bookRequests';
+import { POLL_INTERVAL_MS } from '../types/constants';
 
 export default function Library(): JSX.Element {
     const [books, setBooks] = useState<Book[]>([]);
@@ -17,12 +19,71 @@ export default function Library(): JSX.Element {
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploadMessage, setUploadMessage] = useState<string | null>(null);
     const [newTitle, setNewTitle] = useState<string>('');
+    const [pendingBookIDs, setPendingBookIDs] = useState<number[]>([]);
 
     const loadBooks = useCallback(
         (): Promise<BookResults> => getBooks({ url: '/books' }),
         [],
     );
 
+    useEffect(() => {
+        if (pendingBookIDs.length === 0) return;
+
+        let cancelled = false;
+        let timeoutId: number | undefined;
+
+        const poll = async () => {
+            const results = await Promise.all(
+                pendingBookIDs.map((id) =>
+                    getBookById({ url: `/books/${id}` }),
+                ),
+            );
+            if (cancelled) return;
+
+            const finished: number[] = [];
+            const errors: string[] = [];
+
+            results.forEach((result, i) => {
+                const id = pendingBookIDs[i];
+                if (!result.success) {
+                    errors.push(`Could not check book ${id}: ${result.error}`);
+                    return;
+                }
+
+                const book = result.book;
+                setBooks((prev) =>
+                    prev.some((b) => b.id === id)
+                        ? prev.map((b) => (b.id === id ? book : b))
+                        : [book, ...prev],
+                );
+
+                if (book.status === 'processing') return;
+                finished.push(id);
+                if (book.status === 'ready')
+                    setUploadMessage(`Book ${id} is ready.`);
+                else errors.push(`Processing failed for book ${id}.`);
+            });
+
+            if (errors.length) setUploadError(errors.join(' '));
+
+            if (finished.length) {
+                setPendingBookIDs((ids) =>
+                    ids.filter((id) => !finished.includes(id)),
+                );
+            } else {
+                timeoutId = window.setTimeout(
+                    () => void poll(),
+                    POLL_INTERVAL_MS,
+                );
+            }
+        };
+
+        void poll();
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeoutId);
+        };
+    }, [pendingBookIDs]);
     useEffect(() => {
         let ignoreResult = false;
 
@@ -80,6 +141,7 @@ export default function Library(): JSX.Element {
                 setUploadError(result.error);
                 return;
             }
+            setPendingBookIDs((prevIDs) => [...prevIDs, result.bookId]);
 
             const booksResult = await getBooks({ url: '/books' });
             if (booksResult.success) {
@@ -160,6 +222,7 @@ export default function Library(): JSX.Element {
                         <article key={book.id} className="border-1">
                             <h2>{book.title}</h2>
                             {book.page_count && <p>{book.page_count} pages</p>}
+                            <p>{`book's Status: ${book.status}`}</p>
                             <p onClick={() => delBook(book.id)}>Delete</p>{' '}
                             <form onSubmit={() => handleTitleChange(book.id)}>
                                 <p>rename title</p>
