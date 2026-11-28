@@ -1,7 +1,7 @@
 import backendAPIInstance from './beClient';
 import { UNKNOWN_ERROR_MESSAGE } from '../types/constants';
 
-type GetBooksParams = {
+type BookParam = {
     url: string;
 };
 
@@ -16,19 +16,35 @@ export type Book = {
     created_at: string;
 };
 
-type BookResults =
+export type BookResults =
     | { success: true; books: Book[] }
     | { success: false; error: string };
 
-type UploadBookResult =
-    | { success: true }
+type UploadBookResult = { success: true } | { success: false; error: string };
+
+type DeleteBookResults =
+    | { success: true; bookId: number }
     | { success: false; error: string };
 
-export async function getBooks(
-    bookParam: GetBooksParams,
-): Promise<BookResults> {
+export async function deleteBook(
+    deleteBook: BookParam,
+): Promise<DeleteBookResults> {
+    try {
+        const result = await backendAPIInstance.delete(deleteBook.url);
+        console.log(result.data);
+        return { success: true, bookId: result.data.message['book_id'] };
+    } catch (error: unknown) {
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        console.error(message);
+        return { success: false, error: message };
+    }
+}
+
+export async function getBooks(bookParam: BookParam): Promise<BookResults> {
     try {
         const result = await backendAPIInstance.get(bookParam.url);
+        console.log(result.data.message.books);
         return { success: true, books: result.data.message.books };
     } catch (error: unknown) {
         const message =

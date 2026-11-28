@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import type { JSX } from 'react/jsx-runtime';
-import type { Book } from '../api/bookRequests';
-import { getBooks, uploadBook } from '../api/bookRequests';
+import type { Book, BookResults } from '../api/bookRequests';
+import { getBooks, uploadBook, deleteBook } from '../api/bookRequests';
 
 export default function Library(): JSX.Element {
     const [books, setBooks] = useState<Book[]>([]);
@@ -12,11 +12,16 @@ export default function Library(): JSX.Element {
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploadMessage, setUploadMessage] = useState<string | null>(null);
 
+    const loadBooks = useCallback(
+        (): Promise<BookResults> => getBooks({ url: '/books' }),
+        [],
+    );
+
     useEffect(() => {
         let ignoreResult = false;
 
-        async function loadBooks() {
-            const result = await getBooks({ url: '/books' });
+        async function fetchBooks() {
+            const result = await loadBooks();
 
             if (ignoreResult) {
                 return;
@@ -30,13 +35,28 @@ export default function Library(): JSX.Element {
             setIsLoading(false);
         }
 
-        void loadBooks();
+        void fetchBooks();
         return () => {
             ignoreResult = true;
         };
-    }, []);
+    }, [loadBooks]);
 
-    async function handleUpload(event: FormEvent<HTMLFormElement>) {
+    async function delBook(id: number): Promise<void> {
+        console.log(`Deleting book with id - ${id}`);
+        const result = await deleteBook({
+            url: `/books/${id}`,
+        });
+
+        if (!result.success) {
+            return;
+        }
+
+        setBooks((currentBooks) =>
+            currentBooks.filter((book) => book.id !== result.bookId),
+        );
+    }
+
+    async function handleUpload(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!selectedFile) {
             setUploadError('Choose a PDF file to upload.');
@@ -112,10 +132,10 @@ export default function Library(): JSX.Element {
                 )}
                 {!error &&
                     books.map((book) => (
-                        <article key={book.id}>
+                        <article key={book.id} className="border-1">
                             <h2>{book.title}</h2>
-                            <p>{book.original_filename}</p>
-                            <p>{book.page_count} pages</p>
+                            {book.page_count && <p>{book.page_count} pages</p>}
+                            <p onClick={() => delBook(book.id)}>Delete</p>
                         </article>
                     ))}
             </div>
