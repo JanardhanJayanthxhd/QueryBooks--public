@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import type { JSX } from 'react/jsx-runtime';
 import type { Book, BookResults } from '../api/bookRequests';
-import { getBooks, uploadBook, deleteBook } from '../api/bookRequests';
+import {
+    getBooks,
+    uploadBook,
+    deleteBook,
+    renameBookTitle,
+} from '../api/bookRequests';
 
 export default function Library(): JSX.Element {
     const [books, setBooks] = useState<Book[]>([]);
@@ -11,6 +16,7 @@ export default function Library(): JSX.Element {
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploadMessage, setUploadMessage] = useState<string | null>(null);
+    const [newTitle, setNewTitle] = useState<string>('');
 
     const loadBooks = useCallback(
         (): Promise<BookResults> => getBooks({ url: '/books' }),
@@ -94,6 +100,25 @@ export default function Library(): JSX.Element {
         }
     }
 
+    async function handleTitleChange(bookId: number): Promise<void> {
+        const result = await renameBookTitle({
+            url: `/books/${bookId}`,
+            title: newTitle,
+        });
+
+        if (!result.success) {
+            return;
+        }
+
+        setBooks((prevBooks) =>
+            prevBooks.map((book) =>
+                book.id === bookId
+                    ? { ...book, title: result.newBook.title }
+                    : book,
+            ),
+        );
+    }
+
     return (
         <>
             <h1>Library</h1>
@@ -135,7 +160,17 @@ export default function Library(): JSX.Element {
                         <article key={book.id} className="border-1">
                             <h2>{book.title}</h2>
                             {book.page_count && <p>{book.page_count} pages</p>}
-                            <p onClick={() => delBook(book.id)}>Delete</p>
+                            <p onClick={() => delBook(book.id)}>Delete</p>{' '}
+                            <form onSubmit={() => handleTitleChange(book.id)}>
+                                <p>rename title</p>
+                                <input
+                                    value={newTitle}
+                                    onChange={(e) =>
+                                        setNewTitle(e.target.value)
+                                    }
+                                />
+                                <button type="submit">rename</button>
+                            </form>
                         </article>
                     ))}
             </div>
