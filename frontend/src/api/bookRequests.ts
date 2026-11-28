@@ -40,6 +40,15 @@ type RenameBookTItleResults =
     | { success: true; newBook: Book }
     | { success: false; error: string };
 
+type RequestFailure = { success: false; error: string };
+
+function toRequestFailure(error: unknown): RequestFailure {
+    const message =
+        error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+    console.error(message);
+    return { success: false, error: message };
+}
+
 export async function renameBookTitle(
     renameBook: RenameBookTItleParams,
 ): Promise<RenameBookTItleResults> {
@@ -50,10 +59,7 @@ export async function renameBookTitle(
         const newBook: Book = (await result).data.message.book;
         return { success: true, newBook: newBook };
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
-        console.error(message);
-        return { success: false, error: message };
+        return toRequestFailure(error);
     }
 }
 
@@ -65,10 +71,7 @@ export async function deleteBook(
         console.log(result.data);
         return { success: true, bookId: result.data.message['book_id'] };
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
-        console.error(message);
-        return { success: false, error: message };
+        return toRequestFailure(error);
     }
 }
 
@@ -78,10 +81,7 @@ export async function getBooks(bookParam: BookParam): Promise<BookResults> {
         console.log(result.data.message.books);
         return { success: true, books: result.data.message.books };
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
-        console.error(message);
-        return { success: false, error: message };
+        return toRequestFailure(error);
     }
 }
 
@@ -93,10 +93,7 @@ export async function uploadBook(file: File): Promise<UploadBookResult> {
         const resutl = await backendAPIInstance.post('/books', formData);
         return { success: true, bookId: resutl.data.message['book_id'] };
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
-        console.error(message);
-        return { success: false, error: message };
+        return toRequestFailure(error);
     }
 }
 
@@ -107,9 +104,6 @@ export async function getBookById(
         const result = await backendAPIInstance.get(bookById.url);
         return { success: true, book: result.data.message.book };
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
-        console.error(message);
-        return { success: false, error: message };
+        return toRequestFailure(error);
     }
 }

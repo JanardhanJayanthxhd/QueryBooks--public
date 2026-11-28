@@ -84,6 +84,7 @@ export default function Library(): JSX.Element {
             window.clearTimeout(timeoutId);
         };
     }, [pendingBookIDs]);
+
     useEffect(() => {
         let ignoreResult = false;
 
