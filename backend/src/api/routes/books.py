@@ -64,7 +64,7 @@ async def upload_book(
 
     content = await file.read()
     file_hash = hash_bytes(data=content)
-    title = file.filename
+    title = file.filename.split(".pdf")[0]
     try:
         book = book_service.create_processing_book(
             user_id=current_user.id,
