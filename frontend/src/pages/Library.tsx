@@ -10,6 +10,9 @@ import {
 } from '../api/bookRequests';
 import { POLL_INTERVAL_MS } from '../types/constants';
 
+/**
+ * Renders the library page and manages book loading, uploading, polling, deletion, and renaming.
+ */
 export default function Library(): JSX.Element {
     const [books, setBooks] = useState<Book[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -21,6 +24,9 @@ export default function Library(): JSX.Element {
     const [newTitle, setNewTitle] = useState<string>('');
     const [pendingBookIDs, setPendingBookIDs] = useState<number[]>([]);
 
+    /**
+     * Loads the user's complete list of books.
+     */
     const loadBooks = useCallback(
         (): Promise<BookResults> => getBooks({ url: '/books' }),
         [],
@@ -32,6 +38,9 @@ export default function Library(): JSX.Element {
         let cancelled = false;
         let timeoutId: number | undefined;
 
+        /**
+         * Checks pending books until they finish processing or are removed.
+         */
         const poll = async () => {
             const results = await Promise.all(
                 pendingBookIDs.map((id) =>
@@ -88,6 +97,9 @@ export default function Library(): JSX.Element {
     useEffect(() => {
         let ignoreResult = false;
 
+        /**
+         * Fetches books and updates the loading state and library data.
+         */
         async function fetchBooks() {
             const result = await loadBooks();
 
@@ -109,6 +121,9 @@ export default function Library(): JSX.Element {
         };
     }, [loadBooks]);
 
+    /**
+     * Deletes a book by ID and removes it from the displayed library.
+     */
     async function delBook(id: number): Promise<void> {
         console.log(`Deleting book with id - ${id}`);
         const result = await deleteBook({
@@ -124,6 +139,9 @@ export default function Library(): JSX.Element {
         );
     }
 
+    /**
+     * Uploads the selected PDF and starts tracking its processing status.
+     */
     async function handleUpload(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!selectedFile) {
@@ -163,6 +181,9 @@ export default function Library(): JSX.Element {
         }
     }
 
+    /**
+     * Renames a book and updates its title in the displayed library.
+     */
     async function handleTitleChange(bookId: number): Promise<void> {
         const result = await renameBookTitle({
             url: `/books/${bookId}`,
