@@ -5,9 +5,10 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 
-from src.core.constants import CONNECTION, MODEL_COST_PER_MILLION_TOKENS
+from src.core.constants import CONNECTION, MODEL_COST_PER_MILLION_TOKENS, settings
 from src.core.log import get_logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
+from src.factory import get_provider_factory
 
 logger = get_logger(__name__)
 
@@ -116,15 +117,13 @@ def retrieve_documents(
     question: str, user_id: int, book_id: int, chat_history: list[BaseMessage]
 ) -> list[Document]:
     """Retrieve relevant documents scoped to a specific user and book."""
-    from src.factory import get_provider_factory
-
     reformulated_question = contextualize_question(question, chat_history)
     docs = (
         get_provider_factory()
         .create_vector_store(connection=CONNECTION)
         .similarity_search(
             query=reformulated_question,
-            k=10,
+            k=settings.TOP_K,
             filter={"user_id": user_id, "book_id": book_id},
         )
     )
@@ -133,30 +132,19 @@ def retrieve_documents(
 
 
 def contextualized_retrival(input_dict) -> list[Document]:
-    """Backward-compatible retrieval helper.
-
-    Supports legacy input with user_id only, and new input with book_id.
-    """
+    """Retrieve relevant documents scoped to a specific user and book."""
     chat_history = input_dict.get("chat_history", [])
     question = input_dict["question"]
-    user_id = input_dict.get("user_id")
-    book_id = input_dict.get("book_id")
-    if book_id is None:
-        # Legacy behavior fallback (user-scoped). Kept for compatibility with older tests.
-        from src.factory import get_provider_factory
+    if input_dict.get("user_id") is None or input_dict.get("book_id") is None:
+        raise ValueError("user_id and book_id are required for book-scoped retrieval")
 
-        reformulated_question = contextualize_question(question, chat_history)
-        docs = (
-            get_provider_factory()
-            .create_vector_store(connection=CONNECTION)
-            .similarity_search(
-                query=reformulated_question, k=10, filter={"user_id": user_id}
-            )
-        )
-        pretty_print_documents(docs=docs)
-        return docs
+    user_id = input_dict["user_id"]
+    book_id = input_dict["book_id"]
     return retrieve_documents(
-        question=question, user_id=user_id, book_id=book_id, chat_history=chat_history
+        question=question,
+        user_id=user_id,
+        book_id=book_id,
+        chat_history=chat_history,
     )
 
 

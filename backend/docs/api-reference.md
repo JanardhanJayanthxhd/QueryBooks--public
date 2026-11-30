@@ -261,13 +261,13 @@ graph LR
 ```
 
 **Cache key:** `(user_id, prompt_text, llm_model_name)`
-**Retrieval filter:** embeddings are tagged with `user_id` at upload time, so users only retrieve their own documents.
+**Retrieval filter:** embeddings are tagged with `user_id` and `book_id` at upload time, so retrieval is scoped to the authenticated user and selected book.
 
 **Internals used:**
 - `jwt_utility.authenticate_user_from_token()` — FastAPI dependency, validates Bearer token
 - `cache.get_cached_response()` — queries `user_llm_cache` table
 - `ai_utility.get_conversational_rag_chain()` — builds the full LangChain pipeline
-- `ai_utility.contextualized_retrival()` — rewrites question if history exists
+- `ai_utility.contextualized_retrival()` — rewrites the question if history exists and retrieves chunks for the requested book
 - `secrets.vector_db` — singleton `PGVector` store instance
 - `cache.save_to_cache()` — upserts result into `user_llm_cache`
 

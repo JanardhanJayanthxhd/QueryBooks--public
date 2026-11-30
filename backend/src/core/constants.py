@@ -32,6 +32,7 @@ class Settings(BaseSettings, metaclass=Singleton):
         POSTGRESQL_HOST (str): Host identifier for the database.
         JWT_SECRET_KEY (str): Safe signing key for token verification.
         LLM_PROVIDER (Literal["openai", "ollama"]): System provider target.
+        TOP_K (int): Number of matching chunks retrieved for a chat query.
     """
 
     # required
@@ -45,6 +46,7 @@ class Settings(BaseSettings, metaclass=Singleton):
     LLM_PROVIDER: Literal["openai", "ollama"] = Field(
         default="openai", alias="LLM_PROVIDER"
     )
+    TOP_K: int = Field(default=5, gt=0, alias="TOP_K")
 
     # openi
     OPENAI_API_KEY: str | None = Field(alias="OPENAI_API_KEY")

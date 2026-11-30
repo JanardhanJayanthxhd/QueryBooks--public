@@ -9,6 +9,7 @@ import {
     getBookById,
 } from '../api/bookRequests';
 import { POLL_INTERVAL_MS } from '../types/constants';
+import { Link } from 'react-router';
 
 /**
  * Renders the library page and manages book loading, uploading, polling, deletion, and renaming.
@@ -241,22 +242,30 @@ export default function Library(): JSX.Element {
                 )}
                 {!error &&
                     books.map((book) => (
-                        <article key={book.id} className="border-1">
-                            <h2>{book.title}</h2>
-                            {book.page_count && <p>{book.page_count} pages</p>}
-                            <p>{`book's Status: ${book.status}`}</p>
-                            <p onClick={() => delBook(book.id)}>Delete</p>{' '}
-                            <form onSubmit={() => handleTitleChange(book.id)}>
-                                <p>rename title</p>
-                                <input
-                                    value={newTitle}
-                                    onChange={(e) =>
-                                        setNewTitle(e.target.value)
-                                    }
-                                />
-                                <button type="submit">rename</button>
-                            </form>
-                        </article>
+                        <Link to={`/chat/${book.id}`} key={book.id}>
+                            <article key={book.id} className="border-1">
+                                <h2>{book.title}</h2>
+                                {book.page_count && (
+                                    <p>{book.page_count} pages</p>
+                                )}
+                                <p>{`book's Status: ${book.status}`}</p>
+                                <p onClick={() => delBook(book.id)}>
+                                    Delete
+                                </p>{' '}
+                                <form
+                                    onSubmit={() => handleTitleChange(book.id)}
+                                >
+                                    <p>rename title</p>
+                                    <input
+                                        value={newTitle}
+                                        onChange={(e) =>
+                                            setNewTitle(e.target.value)
+                                        }
+                                    />
+                                    <button type="submit">rename</button>
+                                </form>
+                            </article>
+                        </Link>
                     ))}
             </div>
         </>

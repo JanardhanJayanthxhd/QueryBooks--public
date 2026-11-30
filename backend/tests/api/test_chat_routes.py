@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi import status
 from langchain_core.documents import Document
+import pytest
 
 
 class TestChatEndpoint:
@@ -124,7 +125,7 @@ class TestChatEndpoint:
 class TestRAGChainFunctions:
     """Tests for RAG chain utility functions"""
 
-    @patch("src.factory.get_provider_factory")
+    @patch("src.services.ai_utility.get_provider_factory")
     def test_contextualized_retrieval_without_history(self, mock_get_factory):
         """Test document retrieval without chat history"""
         from src.services.ai_utility import contextualized_retrival
@@ -140,7 +141,12 @@ class TestRAGChainFunctions:
         mock_store.similarity_search = MagicMock(return_value=mock_docs)
         mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
-        input_dict = {"question": "What is this?", "chat_history": [], "user_id": 1}
+        input_dict = {
+            "question": "What is this?",
+            "chat_history": [],
+            "user_id": 1,
+            "book_id": 9,
+        }
 
         result = contextualized_retrival(input_dict)
 
@@ -150,13 +156,13 @@ class TestRAGChainFunctions:
         mock_store.similarity_search.assert_called_once()
 
     @patch("src.services.ai_utility.get_contextualize_rag_chain")
-    @patch("src.factory.get_provider_factory")
+    @patch("src.services.ai_utility.get_provider_factory")
     def test_contextualized_retrieval_with_history(
-        self, mock_get_factory, mock_contextualize_chain
+        self, mock_get_factory, mock_contextualize_chain, monkeypatch
     ):
         """Test document retrieval with chat history reformulates question"""
         from langchain_core.messages import AIMessage, HumanMessage
-        from src.services.ai_utility import contextualized_retrival
+        from src.services.ai_utility import contextualized_retrival, settings
 
         mock_docs = [Document(page_content="Content", metadata={"user_id": 1})]
 
@@ -167,6 +173,7 @@ class TestRAGChainFunctions:
         mock_chain = MagicMock()
         mock_chain.invoke = MagicMock(return_value="Reformulated question")
         mock_contextualize_chain.return_value = mock_chain
+        monkeypatch.setattr(settings, "TOP_K", 7)
 
         input_dict = {
             "question": "What about that?",
@@ -175,12 +182,18 @@ class TestRAGChainFunctions:
                 AIMessage(content="X is..."),
             ],
             "user_id": 1,
+            "book_id": 9,
         }
 
         result = contextualized_retrival(input_dict)
 
         # Should call contextualize chain when history exists
         mock_chain.invoke.assert_called_once()
+        mock_store.similarity_search.assert_called_once_with(
+            query="Reformulated question",
+            k=7,
+            filter={"user_id": 1, "book_id": 9},
+        )
         assert len(result) > 0
 
     def test_format_docs(self):
@@ -218,24 +231,52 @@ class TestRAGChainFunctions:
         assert "Unknown Title" in formatted
         assert "Content without title" in formatted
 
-    @patch("src.factory.get_provider_factory")
+    @patch("src.services.ai_utility.get_provider_factory")
     def test_contextualized_retrieval_user_filter(self, mock_get_factory):
-        """Test that retrieval filters by user_id (legacy) or user/book when provided"""
+        """Test that retrieval filters by both user_id and book_id."""
         from src.services.ai_utility import contextualized_retrival
 
-        mock_docs = [Document(page_content="User doc", metadata={"user_id": 123})]
+        mock_docs = [
+            Document(
+                page_content="Book doc",
+                metadata={"user_id": 123, "book_id": 9},
+            )
+        ]
 
         mock_store = MagicMock()
         mock_store.similarity_search = MagicMock(return_value=mock_docs)
         mock_get_factory.return_value.create_vector_store.return_value = mock_store
 
-        input_dict = {"question": "My documents", "chat_history": [], "user_id": 123}
+        input_dict = {
+            "question": "My documents",
+            "chat_history": [],
+            "user_id": 123,
+            "book_id": 9,
+        }
         contextualized_retrival(input_dict)
         call_kwargs = mock_store.similarity_search.call_args.kwargs
-        assert call_kwargs["filter"] == {"user_id": 123}
-
-        contextualized_retrival(
-            {"question": "Book docs", "chat_history": [], "user_id": 123, "book_id": 9}
-        )
-        call_kwargs = mock_store.similarity_search.call_args.kwargs
         assert call_kwargs["filter"] == {"user_id": 123, "book_id": 9}
+
+    @patch("src.services.ai_utility.get_provider_factory")
+    def test_contextualized_retrieval_requires_book_id(self, mock_get_factory):
+        """Test retrieval does not fall back to searching across a user's books."""
+        from src.services.ai_utility import contextualized_retrival
+
+        with pytest.raises(ValueError, match="user_id and book_id are required"):
+            contextualized_retrival(
+                {"question": "My documents", "chat_history": [], "user_id": 123}
+            )
+
+        mock_get_factory.assert_not_called()
+
+    @patch("src.services.ai_utility.get_provider_factory")
+    def test_contextualized_retrieval_requires_user_id(self, mock_get_factory):
+        """Test retrieval requires a user ID to scope its vector search."""
+        from src.services.ai_utility import contextualized_retrival
+
+        with pytest.raises(ValueError, match="user_id and book_id are required"):
+            contextualized_retrival(
+                {"question": "My documents", "chat_history": [], "book_id": 9}
+            )
+
+        mock_get_factory.assert_not_called()
