@@ -1,10 +1,16 @@
 import { useEffect, useState, type KeyboardEvent, type SubmitEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { JSX } from 'react/jsx-runtime';
 import type { History } from '../types/constants';
 import { fetchAIResponse } from '../api/chatRequests';
 import { getBookById, type Book } from '../api/bookRequests';
 import { buttonPrimary } from '../styles';
+
+const defaultQuestions = [
+    'Who is the author of this book? Describe the author.',
+    'Summarize the first chapter, including any examples.',
+    'List all the chapters in this book.',
+];
 
 export default function Chat(): JSX.Element {
     const [query, setQuery] = useState('');
@@ -15,10 +21,9 @@ export default function Chat(): JSX.Element {
     const [bookError, setBookError] = useState<string | null>(null);
     const { bookID } = useParams();
 
-    async function handleQuery(event: SubmitEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function sendQuery(queryText: string): Promise<void> {
         const parsedBookID = Number(bookID);
-        const submittedQuery = query.trim();
+        const submittedQuery = queryText.trim();
 
         if (
             !Number.isInteger(parsedBookID) ||
@@ -31,6 +36,12 @@ export default function Chat(): JSX.Element {
 
         setIsSending(true);
         setError(null);
+        setQuery('');
+        setHistory((previousHistory) => [
+            ...previousHistory,
+            { role: 'user', content: submittedQuery },
+        ]);
+
         try {
             const result = await fetchAIResponse({
                 url: '/chat',
@@ -46,13 +57,16 @@ export default function Chat(): JSX.Element {
 
             setHistory((previousHistory) => [
                 ...previousHistory,
-                { role: 'user', content: submittedQuery },
                 { role: 'assistant', content: result.result },
             ]);
-            setQuery('');
         } finally {
             setIsSending(false);
         }
+    }
+
+    async function handleQuery(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault();
+        await sendQuery(query);
     }
 
     function handleComposerKeyDown(
@@ -92,15 +106,6 @@ export default function Chat(): JSX.Element {
 
     return (
         <main className="mx-auto flex min-h-[calc(100vh-120px)] w-[calc(100%-28px)] max-w-[1020px] flex-col sm:w-[calc(100%-40px)]">
-            <div className="flex min-h-[50px] items-center gap-2.5 border-b border-app-border text-xs text-app-muted sm:min-h-[58px] sm:text-[13px]">
-                <Link className="transition hover:text-app-primary" to="/library">
-                    Library
-                </Link>
-                <span aria-hidden="true">/</span>
-                <span className="truncate font-semibold text-app-text">
-                    {book?.title ?? 'Book'}
-                </span>
-            </div>
             <section className="mx-auto flex w-full max-w-[760px] flex-1 flex-col py-4 sm:py-7">
                 {bookError && (
                     <p className="mb-5 text-sm leading-6 text-app-danger" role="alert">
@@ -114,18 +119,25 @@ export default function Chat(): JSX.Element {
                 )}
                 {book && history.length === 0 && (
                     <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center text-app-muted">
-                        <span className="grid size-12 place-items-center rounded-full border border-app-border bg-app-surface text-xl text-app-primary">
-                            ✳
-                        </span>
-                        <p className="mt-5 mb-1 text-sm">
+                        <p className="mb-1 text-sm">
                             What would you like to discover in
                         </p>
                         <h1 className="m-0 max-w-full truncate font-heading text-[clamp(1.9rem,7vw,3rem)] leading-tight font-semibold tracking-[-0.065em] text-app-text">
                             {book.title}?
                         </h1>
-                        <span className="mt-2 text-xs sm:text-sm">
-                            Ask a question to begin your conversation.
-                        </span>
+                        <div className="mt-7 grid w-full max-w-[680px] grid-cols-1 items-start gap-3 text-left sm:grid-cols-3">
+                            {defaultQuestions.map((question) => (
+                                <button
+                                    className="flex items-start gap-3 rounded-2xl border border-app-border bg-app-surface p-4 text-left text-sm leading-6 text-app-text shadow-sm shadow-black/5 transition hover:-translate-y-1 hover:border-app-primary hover:shadow-md disabled:cursor-wait disabled:opacity-60"
+                                    key={question}
+                                    type="button"
+                                    onClick={() => void sendQuery(question)}
+                                    disabled={isSending}
+                                >
+                                    <span>{question}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 )}
                 <div className="flex flex-col gap-6 py-7" aria-live="polite">

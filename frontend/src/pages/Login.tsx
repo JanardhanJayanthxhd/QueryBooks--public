@@ -5,6 +5,7 @@ import useUser from '../hooks/User';
 import { loginUser } from '../api/authRequests';
 import GradientBackground from '../components/GradientBackground';
 import ThemeToggle from '../components/ThemeToggle';
+import PasswordField from '../components/PasswordField';
 import bookIcon from '../../assets/icons/book_main.png';
 import { buttonPrimary, textInput } from '../styles';
 
@@ -94,15 +95,12 @@ export default function Login(): JSX.Element {
                         <label className="mt-2 text-sm font-semibold" htmlFor="login-password">
                             Password
                         </label>
-                        <input
-                            className={textInput}
+                        <PasswordField
                             id="login-password"
-                            type="password"
                             autoComplete="current-password"
                             value={password}
-                            onChange={(event) => setPassword(event.target.value)}
+                            onChange={setPassword}
                             placeholder="Enter your password"
-                            required
                         />
                         {error && (
                             <p className="text-sm leading-6 text-app-danger" role="alert">

@@ -358,14 +358,8 @@ export default function Library(): JSX.Element {
                                         className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border border-white/30 p-3 text-white transition duration-200 hover:brightness-75 sm:p-5 ${coverTones[index % coverTones.length]}`}
                                         aria-label={`Open ${book.title}`}
                                     >
-                                        <span className="w-fit rounded-full border border-white/40 px-2 py-1 font-heading text-[10px] font-semibold tracking-widest">
-                                            QB
-                                        </span>
                                         <span className="line-clamp-4 break-words font-heading text-[clamp(1rem,5vw,1.8rem)] leading-tight font-semibold tracking-[-0.055em]">
                                             {book.title}
-                                        </span>
-                                        <span className="text-[8px] font-semibold tracking-[0.16em] text-white/75 sm:text-[9px]">
-                                            QUERYBOOKS EDITION
                                         </span>
                                     </Link>
                                 ) : (
@@ -373,44 +367,40 @@ export default function Library(): JSX.Element {
                                         className={`relative flex h-full w-full cursor-not-allowed flex-col justify-between overflow-hidden rounded-2xl border border-white/30 p-3 text-white saturate-50 sm:p-5 ${coverTones[index % coverTones.length]}`}
                                         aria-disabled="true"
                                     >
-                                        <span className="w-fit rounded-full border border-white/40 px-2 py-1 font-heading text-[10px] font-semibold tracking-widest">
-                                            QB
-                                        </span>
-                                        <span className="line-clamp-4 break-words font-heading text-[clamp(1rem,5vw,1.8rem)] leading-tight font-semibold tracking-[-0.055em]">
-                                            {book.title}
-                                        </span>
-                                        <span className="text-[8px] font-semibold tracking-[0.16em] text-white/75 sm:text-[9px]">
-                                            QUERYBOOKS EDITION
-                                        </span>
                                         <span
-                                            className={`absolute bottom-10 left-3 max-w-[calc(100%-24px)] rounded-full border border-white/20 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md sm:left-4 sm:text-xs ${book.status === 'failed' ? 'bg-red-900/80' : 'bg-slate-950/75'}`}
+                                            className={`w-fit max-w-full rounded-full border border-white/20 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md sm:text-xs ${book.status === 'failed' ? 'bg-red-900/80' : 'bg-slate-950/75'}`}
                                         >
                                             {book.status === 'processing'
                                                 ? 'Being prepared'
                                                 : 'Processing failed'}
                                         </span>
+                                        <span className="line-clamp-4 break-words font-heading text-[clamp(1rem,5vw,1.8rem)] leading-tight font-semibold tracking-[-0.055em]">
+                                            {book.title}
+                                        </span>
                                     </div>
                                 )}
-                                <div className="pointer-events-none absolute top-2 right-2 left-2 z-10 flex justify-center gap-1 opacity-0 transition duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 sm:top-3 sm:right-3 sm:left-3 sm:gap-2">
-                                    <button
-                                        type="button"
-                                        className={`${buttonGlass} pointer-events-auto min-h-8 rounded-lg px-2 text-[11px] sm:min-h-9 sm:px-3 sm:text-xs`}
-                                        onClick={() => {
-                                            setEditingBookID(book.id);
-                                            setNewTitle(book.title);
-                                            setActionError(null);
-                                        }}
-                                    >
-                                        Rename
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={`${buttonDanger} pointer-events-auto min-h-8 rounded-lg px-2 text-[11px] sm:min-h-9 sm:px-3 sm:text-xs`}
-                                        onClick={() => void delBook(book.id)}
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                                {editingBookID !== book.id && (
+                                    <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 grid grid-cols-2 overflow-hidden rounded-b-2xl opacity-100 transition duration-150 sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100">
+                                        <button
+                                            type="button"
+                                            className={`${buttonGlass} min-h-10 rounded-tl-none rounded-tr-none rounded-br-none rounded-bl-2xl px-2 text-xs sm:min-h-11`}
+                                            onClick={() => {
+                                                setEditingBookID(book.id);
+                                                setNewTitle(book.title);
+                                                setActionError(null);
+                                            }}
+                                        >
+                                            Rename
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`${buttonDanger} min-h-10 rounded-tl-none rounded-tr-none rounded-bl-none rounded-br-2xl border-l border-white/20 px-2 text-xs sm:min-h-11`}
+                                            onClick={() => void delBook(book.id)}
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                )}
                                 {editingBookID === book.id && (
                                     <form
                                         className="absolute -right-2 -bottom-2 -left-2 z-20 grid gap-2 rounded-xl border border-app-border bg-app-surface p-3 shadow-xl shadow-black/20"

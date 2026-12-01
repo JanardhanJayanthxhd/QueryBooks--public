@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import useUser from '../hooks/User';
 import ThemeToggle from './ThemeToggle';
 import bookIcon from '../../assets/icons/book_main.png';
-import { buttonOutline, buttonPrimary } from '../styles';
+import { buttonPrimary } from '../styles';
 
 export default function Header(): JSX.Element {
     const { user, setUser } = useUser();
@@ -45,20 +45,17 @@ export default function Header(): JSX.Element {
                     <img className="size-10 object-contain sm:size-11" src={bookIcon} alt="" />
                 </Link>
                 <div className="flex items-center gap-3 sm:gap-5 lg:gap-7">
-                    <Link to="/" className="text-sm text-app-text transition hover:text-app-primary max-sm:text-xs">
-                        Home
-                    </Link>
                     {isAuthenticated ? (
                         <>
-                            <Link to="/library" className="text-sm text-app-text transition hover:text-app-primary max-sm:text-xs">
-                                Library
-                            </Link>
                             <span className="hidden max-w-40 truncate text-sm text-app-muted sm:inline">
                                 {user.name}
                             </span>
+                            <Link to="/library" className="text-sm text-app-text transition hover:text-app-primary max-sm:text-xs">
+                                Library
+                            </Link>
                             <button
                                 type="button"
-                                className={`${buttonOutline} min-h-9 px-3 text-xs sm:min-h-10 sm:px-4 sm:text-sm`}
+                                className="cursor-pointer border-0 bg-transparent p-0 text-sm text-app-text transition hover:text-app-primary max-sm:text-xs"
                                 onClick={logout}
                             >
                                 Log out
