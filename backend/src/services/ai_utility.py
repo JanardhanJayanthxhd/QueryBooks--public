@@ -8,7 +8,6 @@ from langchain_core.output_parsers import StrOutputParser
 from src.core.constants import CONNECTION, MODEL_COST_PER_MILLION_TOKENS, settings
 from src.core.log import get_logger
 from src.core.prompts import CONTEXTUALIZE_PROMPT, QA_PROMPT
-from src.factory import get_provider_factory
 
 logger = get_logger(__name__)
 
@@ -117,6 +116,8 @@ def retrieve_documents(
     question: str, user_id: int, book_id: int, chat_history: list[BaseMessage]
 ) -> list[Document]:
     """Retrieve relevant documents scoped to a specific user and book."""
+    from src.factory import get_provider_factory
+
     reformulated_question = contextualize_question(question, chat_history)
     docs = (
         get_provider_factory()
