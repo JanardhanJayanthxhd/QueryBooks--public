@@ -3,16 +3,19 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import { Outlet } from 'react-router';
 import UserContextProvider from './context/user/UserContextProvider';
+import ThemeContextProvider from './context/theme/ThemeContextProvider';
 
 function Layout(): JSX.Element {
     return (
-        <>
-            <UserContextProvider>
+        <UserContextProvider>
+            <ThemeContextProvider>
                 <Header />
-                <Outlet />
-            </UserContextProvider>
-            <Footer />
-        </>
+                <div className="flex-1">
+                    <Outlet />
+                </div>
+                <Footer />
+            </ThemeContextProvider>
+        </UserContextProvider>
     );
 }
 

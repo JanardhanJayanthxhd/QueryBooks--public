@@ -1,1 +1,86 @@
 @import 'tailwindcss';
+
+@theme inline {
+    --font-sans: Helvetica, 'Helvetica Neue', Arial, sans-serif;
+    --font-heading: Switzer, Helvetica, 'Helvetica Neue', Arial, sans-serif;
+    --color-app-background: var(--color-background);
+    --color-app-surface: var(--color-surface);
+    --color-app-secondary: var(--color-secondary);
+    --color-app-primary: var(--color-primary);
+    --color-app-text: var(--color-text);
+    --color-app-muted: var(--color-muted);
+    --color-app-border: var(--color-border);
+    --color-app-danger: var(--color-danger);
+    --color-app-success: var(--color-success);
+}
+
+:root {
+    color-scheme: light;
+    --color-background: #f7f3e9;
+    --color-surface: #fff;
+    --color-secondary: #e8ddc8;
+    --color-primary: #795c43;
+    --color-text: #493629;
+    --color-muted: #887b6f;
+    --color-border: #dccfba;
+    --color-danger: #a94343;
+    --color-success: #39805c;
+    --color-palette-blue: #1d356d;
+    --color-palette-purple: #52366f;
+    --color-palette-plum: #86396e;
+    --color-palette-pink: #c23e73;
+    --font-heading: Switzer, Helvetica, 'Helvetica Neue', Arial, sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-background: #13131c;
+    --color-surface: color-mix(in srgb, var(--color-palette-blue) 14%, #1d1d2a);
+    --color-secondary: var(--color-palette-purple);
+    --color-primary: var(--color-palette-pink);
+    --color-text: #f2eaf0;
+    --color-muted: color-mix(in srgb, var(--color-palette-plum) 25%, #ada2b4);
+    --color-border: color-mix(in srgb, var(--color-palette-purple), #fff 24%);
+    --color-danger: #f07885;
+    --color-success: #79d6a5;
+}
+
+@layer base {
+    * {
+        @apply box-border;
+    }
+
+    html {
+        @apply min-h-full min-w-80 scroll-smooth;
+    }
+
+    body {
+        @apply m-0 min-h-screen bg-app-background font-sans text-app-text antialiased;
+        transition:
+            background-color 180ms ease,
+            color 180ms ease;
+    }
+
+    button,
+    input,
+    textarea {
+        font: inherit;
+    }
+
+    button,
+    a {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--color-primary), transparent 40%);
+        outline-offset: 3px;
+    }
+
+    #root {
+        @apply flex min-h-screen flex-col;
+    }
+}
