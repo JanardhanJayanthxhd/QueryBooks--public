@@ -15,13 +15,17 @@ type AIResult =
 
 export async function fetchAIResponse(aiParams: AIParams): Promise<AIResult> {
     try {
-        const result = await backendAPIInstance.post(aiParams.url, {
-            query: aiParams.query,
-            book_id: aiParams.bookID,
-            history: aiParams.history,
-        }, {
-            timeout: 120_000,
-        });
+        const result = await backendAPIInstance.post(
+            aiParams.url,
+            {
+                query: aiParams.query,
+                book_id: aiParams.bookID,
+                history: aiParams.history,
+            },
+            {
+                timeout: 300_000,
+            },
+        );
         const answer: unknown = result.data?.message?.answer;
         if (typeof answer !== 'string') {
             return {
