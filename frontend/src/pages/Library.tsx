@@ -187,6 +187,10 @@ export default function Library(): JSX.Element {
         setBooks((currentBooks) =>
             currentBooks.filter((book) => book.id !== result.bookId),
         );
+        notifiedCheckFailures.current.delete(result.bookId);
+        setPendingBookIDs((pendingIDs) =>
+            pendingIDs.filter((pendingID) => pendingID !== result.bookId),
+        );
     }
 
     /**
@@ -278,18 +282,21 @@ export default function Library(): JSX.Element {
         <main className="mx-auto w-[calc(100%-34px)] max-w-[1210px] py-10 sm:w-[calc(100%-48px)] sm:py-16">
             <section className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
                 <div>
-                    <p className="mb-3 font-heading text-xs font-bold tracking-[0.12em] text-app-primary uppercase">
-                        Your reading room
-                    </p>
                     <h1 className="m-0 font-heading text-[clamp(2.35rem,8vw,4rem)] leading-none font-semibold tracking-[-0.075em]">
                         {user?.name ? `${user.name}'s Library` : 'Your Library'}
                     </h1>
                     <p className="mt-3 mb-0 text-sm text-app-muted">
-                        {books.length} {books.length === 1 ? 'book' : 'books'} in your collection
+                        {books.length} {books.length === 1 ? 'book' : 'books'}{' '}
+                        in your collection
                     </p>
                 </div>
-                <form className="flex w-full items-center gap-2.5 sm:w-auto" onSubmit={handleUpload}>
-                    <label className={`${buttonOutline} min-w-0 max-w-[225px] flex-1 cursor-pointer truncate sm:flex-none`}>
+                <form
+                    className="flex w-full items-center gap-2.5 sm:w-auto"
+                    onSubmit={handleUpload}
+                >
+                    <label
+                        className={`${buttonOutline} min-w-0 max-w-[225px] flex-1 cursor-pointer truncate sm:flex-none`}
+                    >
                         <input
                             className="sr-only"
                             type="file"
@@ -312,9 +319,16 @@ export default function Library(): JSX.Element {
                 </form>
             </section>
 
-            <section className="my-7 flex justify-end sm:my-9" aria-label="Library tools">
+            <section
+                className="my-7 flex justify-end sm:my-9"
+                aria-label="Library tools"
+            >
                 <label className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-app-border bg-app-surface px-3.5 focus-within:border-app-primary sm:max-w-[380px]">
-                    <svg className="size-5 shrink-0 fill-none stroke-app-muted stroke-[1.7]" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg
+                        className="size-5 shrink-0 fill-none stroke-app-muted stroke-[1.7]"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
                         <circle cx="11" cy="11" r="6.5" />
                         <path d="m16 16 4 4" />
                     </svg>
@@ -329,7 +343,11 @@ export default function Library(): JSX.Element {
                 </label>
             </section>
 
-            {isLoading && <p className="py-16 text-center text-app-muted">Loading your books…</p>}
+            {isLoading && (
+                <p className="py-16 text-center text-app-muted">
+                    Loading your books…
+                </p>
+            )}
             {!isLoading && !error && books.length === 0 && (
                 <div className="px-5 py-16 text-center text-app-muted">
                     <h2 className="mb-2 font-heading text-2xl font-semibold tracking-tight text-app-text">
@@ -338,13 +356,19 @@ export default function Library(): JSX.Element {
                     <p className="m-0">Choose a PDF above to get started.</p>
                 </div>
             )}
-            {!isLoading && !error && books.length > 0 && visibleBooks.length === 0 && (
-                <p className="px-5 py-16 text-center text-app-muted">
-                    No books match “{searchQuery}”.
-                </p>
-            )}
+            {!isLoading &&
+                !error &&
+                books.length > 0 &&
+                visibleBooks.length === 0 && (
+                    <p className="px-5 py-16 text-center text-app-muted">
+                        No books match “{searchQuery}”.
+                    </p>
+                )}
             {!error && visibleBooks.length > 0 && (
-                <section className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-6" aria-label="Your books">
+                <section
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-6"
+                    aria-label="Your books"
+                >
                     {visibleBooks.map((book, index) => {
                         const ready = book.status === 'ready';
                         return (
@@ -394,7 +418,9 @@ export default function Library(): JSX.Element {
                                         <button
                                             type="button"
                                             className={`${buttonDanger} min-h-10 rounded-tl-none rounded-tr-none rounded-bl-none rounded-br-2xl border-l border-white/20 px-2 text-xs sm:min-h-11`}
-                                            onClick={() => void delBook(book.id)}
+                                            onClick={() =>
+                                                void delBook(book.id)
+                                            }
                                         >
                                             Delete
                                         </button>
