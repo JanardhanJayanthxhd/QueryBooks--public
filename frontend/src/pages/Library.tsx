@@ -47,11 +47,18 @@ export default function Library(): JSX.Element {
     const [newTitle, setNewTitle] = useState<string>('');
     const [pendingBookIDs, setPendingBookIDs] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
+    const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const [editingBookID, setEditingBookID] = useState<number | null>(null);
     const notifiedCheckFailures = useRef(new Set<number>());
     const { notify } = useNotifications();
     const { user } = useUser();
     const editingBook = books.find((book) => book.id === editingBookID);
+
+    useEffect(() => {
+        if (isSearchExpanded) searchInputRef.current?.focus();
+    }, [isSearchExpanded]);
 
     useEffect(() => {
         if (editingBookID === null) return;
@@ -193,6 +200,11 @@ export default function Library(): JSX.Element {
         );
     }
 
+    function cancelFileSelection(): void {
+        setSelectedFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+
     /**
      * Uploads the selected PDF and starts tracking its processing status.
      */
@@ -280,8 +292,8 @@ export default function Library(): JSX.Element {
 
     return (
         <main className="mx-auto w-[calc(100%-34px)] max-w-[1210px] py-10 sm:w-[calc(100%-48px)] sm:py-16">
-            <section className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
-                <div>
+            <section className="grid grid-cols-1 items-start gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-8 lg:gap-y-0">
+                <div className="min-w-0 lg:col-start-1 lg:row-start-1">
                     <h1 className="m-0 font-heading text-[clamp(2.35rem,8vw,4rem)] leading-none font-semibold tracking-[-0.075em]">
                         {user?.name ? `${user.name}'s Library` : 'Your Library'}
                     </h1>
@@ -291,13 +303,14 @@ export default function Library(): JSX.Element {
                     </p>
                 </div>
                 <form
-                    className="flex w-full items-center gap-2.5 sm:w-auto"
+                    className="flex w-full flex-col items-stretch gap-2 lg:col-start-2 lg:row-start-1 lg:w-auto lg:flex-row lg:flex-wrap lg:items-center lg:justify-end"
                     onSubmit={handleUpload}
                 >
                     <label
-                        className={`${buttonOutline} min-w-0 max-w-[225px] flex-1 cursor-pointer truncate sm:flex-none`}
+                        className={`${buttonOutline} w-full cursor-pointer lg:w-auto`}
                     >
                         <input
+                            ref={fileInputRef}
                             className="sr-only"
                             type="file"
                             accept=".pdf,application/pdf"
@@ -307,40 +320,99 @@ export default function Library(): JSX.Element {
                                 )
                             }
                         />
-                        {selectedFile ? selectedFile.name : 'Choose a PDF'}
+                        Choose a PDF
                     </label>
-                    <button
-                        type="submit"
-                        className={buttonPrimary}
-                        disabled={!selectedFile || isUploading}
-                    >
-                        {isUploading ? 'Uploading…' : 'Add a book'}
-                    </button>
+                    {selectedFile && (
+                        <>
+                            <span
+                                className="w-full truncate text-xs text-app-muted lg:w-auto lg:max-w-[180px]"
+                                title={selectedFile.name}
+                            >
+                                {selectedFile.name}
+                            </span>
+                            <button
+                                type="button"
+                                className={`${buttonOutline} min-h-10 w-full px-3 text-xs lg:w-auto`}
+                                onClick={cancelFileSelection}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className={`${buttonPrimary} w-full lg:w-auto`}
+                                disabled={isUploading}
+                            >
+                                {isUploading ? 'Uploading…' : 'Add a book'}
+                            </button>
+                        </>
+                    )}
                 </form>
-            </section>
-
-            <section
-                className="my-7 flex justify-end sm:my-9"
-                aria-label="Library tools"
-            >
-                <label className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-app-border bg-app-surface px-3.5 focus-within:border-app-primary sm:max-w-[380px]">
-                    <svg
-                        className="size-5 shrink-0 fill-none stroke-app-muted stroke-[1.7]"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
+                <section
+                    className="mb-7 flex w-full max-w-[520px] lg:col-start-1 lg:row-start-2 lg:mt-5 lg:mb-9"
+                    aria-label="Library tools"
+                >
+                    <div
+                        className={`flex h-12 overflow-hidden rounded-xl border border-app-border/80 bg-app-surface/50 transition-[width,background-color,border-color] duration-300 ease-out focus-within:border-app-primary hover:border-app-primary/60 ${
+                            isSearchExpanded ? 'w-full' : 'w-12'
+                        }`}
                     >
-                        <circle cx="11" cy="11" r="6.5" />
-                        <path d="m16 16 4 4" />
-                    </svg>
-                    <input
-                        className="w-full min-w-0 border-0 bg-transparent text-sm text-app-text outline-none placeholder:text-app-muted"
-                        type="search"
-                        value={searchQuery}
-                        onChange={(event) => setSearchQuery(event.target.value)}
-                        placeholder="Search your library"
-                        aria-label="Search your library"
-                    />
-                </label>
+                        <button
+                            type="button"
+                            className="grid size-12 shrink-0 place-items-center border-0 bg-transparent text-app-muted transition hover:text-app-primary"
+                            onClick={() => setIsSearchExpanded(true)}
+                            aria-label="Open library search"
+                            aria-expanded={isSearchExpanded}
+                            aria-controls="library-search-input"
+                        >
+                            <svg
+                                className="size-5 fill-none stroke-current stroke-[1.7]"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <circle cx="11" cy="11" r="6.5" />
+                                <path d="m16 16 4 4" />
+                            </svg>
+                        </button>
+                        <input
+                            ref={searchInputRef}
+                            className={`min-w-0 flex-1 border-0 bg-transparent text-sm text-app-text outline-none placeholder:text-app-muted transition-[width,opacity] duration-200 focus-visible:outline-none ${
+                                isSearchExpanded
+                                    ? 'w-full pr-2 opacity-100'
+                                    : 'pointer-events-none w-0 p-0 opacity-0'
+                            }`}
+                            id="library-search-input"
+                            type="text"
+                            role="searchbox"
+                            value={searchQuery}
+                            onChange={(event) =>
+                                setSearchQuery(event.target.value)
+                            }
+                            placeholder="Search your library"
+                            aria-label="Search your library"
+                            aria-hidden={!isSearchExpanded}
+                            tabIndex={isSearchExpanded ? 0 : -1}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Escape') {
+                                    setSearchQuery('');
+                                    setIsSearchExpanded(false);
+                                }
+                            }}
+                        />
+                        {isSearchExpanded && (
+                            <button
+                                type="button"
+                                className="mr-1 grid size-10 shrink-0 place-items-center self-center rounded-full border-0 bg-transparent text-xl leading-none text-app-muted transition hover:bg-app-background hover:text-app-text"
+                                onClick={() => {
+                                    setSearchQuery('');
+                                    setIsSearchExpanded(false);
+                                }}
+                                aria-label="Close library search"
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
+                </section>
             </section>
 
             {isLoading && (

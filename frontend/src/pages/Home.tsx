@@ -1,9 +1,12 @@
 import type { JSX } from 'react/jsx-runtime';
 import { Link } from 'react-router';
 import GradientBackground from '../components/GradientBackground';
+import useUser from '../hooks/User';
 import { buttonGlass, buttonLight } from '../styles';
 
 export default function Home(): JSX.Element {
+    const { user } = useUser();
+
     return (
         <main className="flex min-h-[calc(100dvh-121px)] flex-1">
             <section className="relative isolate grid flex-1 grid-cols-1 items-center gap-9 overflow-hidden bg-[#061827] px-6 py-12 text-[#f8f2ed] sm:px-10 md:grid-cols-[minmax(0,1fr)_minmax(300px,0.83fr)] md:gap-10 lg:gap-[8vw] lg:px-[7vw] lg:py-[7vw]">
@@ -23,15 +26,29 @@ export default function Home(): JSX.Element {
                         find the answers waiting inside every page.
                     </p>
                     <div className="mt-7 flex flex-wrap gap-3">
-                        <Link
-                            to="/auth/register"
-                            className={`${buttonLight} min-h-12 px-5`}
-                        >
-                            Create your library
-                        </Link>
-                        <Link to="/auth/login" className={`${buttonGlass} min-h-12 px-5`}>
-                            Log in
-                        </Link>
+                        {user ? (
+                            <Link
+                                to="/library"
+                                className={`${buttonLight} min-h-12 px-5`}
+                            >
+                                View my books
+                            </Link>
+                        ) : (
+                            <>
+                                <Link
+                                    to="/auth/register"
+                                    className={`${buttonLight} min-h-12 px-5`}
+                                >
+                                    Create your library
+                                </Link>
+                                <Link
+                                    to="/auth/login"
+                                    className={`${buttonGlass} min-h-12 px-5`}
+                                >
+                                    Log in
+                                </Link>
+                            </>
+                        )}
                     </div>
                 </div>
                 <div

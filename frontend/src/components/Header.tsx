@@ -34,7 +34,7 @@ export default function Header(): JSX.Element {
     return (
         <header className="sticky top-0 z-20 w-full border-b border-app-border bg-app-background/95 backdrop-blur-xl">
             <nav
-                className={`flex w-full items-center justify-between px-4 transition-all duration-200 sm:px-7 lg:px-[5vw] ${isScrolled ? 'min-h-[62px] lg:px-[4vw]' : 'min-h-[68px] sm:min-h-[84px]'}`}
+                className={`mx-auto flex w-full max-w-[1440px] items-center justify-between px-4 transition-all duration-200 sm:px-7 ${isScrolled ? 'min-h-[62px] lg:px-10' : 'min-h-[68px] sm:min-h-[84px] lg:px-12'}`}
                 aria-label="Main navigation"
             >
                 <Link
