@@ -4,16 +4,19 @@ import Footer from './components/Footer';
 import { Outlet } from 'react-router';
 import UserContextProvider from './context/user/UserContextProvider';
 import ThemeContextProvider from './context/theme/ThemeContextProvider';
+import NotificationProvider from './context/notification/NotificationProvider';
 
 function Layout(): JSX.Element {
     return (
         <UserContextProvider>
             <ThemeContextProvider>
-                <Header />
-                <div className="flex-1">
-                    <Outlet />
-                </div>
-                <Footer />
+                <NotificationProvider>
+                    <Header />
+                    <div className="flex-1">
+                        <Outlet />
+                    </div>
+                    <Footer />
+                </NotificationProvider>
             </ThemeContextProvider>
         </UserContextProvider>
     );

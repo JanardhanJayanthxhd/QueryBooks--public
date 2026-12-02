@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type SubmitEvent,
+} from 'react';
 import type { JSX } from 'react/jsx-runtime';
 import type { Book, BookResults } from '../api/bookRequests';
 import {
@@ -11,6 +17,7 @@ import {
 import { POLL_INTERVAL_MS } from '../types/constants';
 import { Link } from 'react-router';
 import useUser from '../hooks/User';
+import useNotifications from '../hooks/Notifications';
 import {
     buttonDanger,
     buttonOutline,
@@ -37,14 +44,28 @@ export default function Library(): JSX.Element {
     const [error, setError] = useState<string | null>(null);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
-    const [uploadError, setUploadError] = useState<string | null>(null);
-    const [uploadMessage, setUploadMessage] = useState<string | null>(null);
     const [newTitle, setNewTitle] = useState<string>('');
     const [pendingBookIDs, setPendingBookIDs] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [editingBookID, setEditingBookID] = useState<number | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
+    const notifiedCheckFailures = useRef(new Set<number>());
+    const { notify } = useNotifications();
     const { user } = useUser();
+    const editingBook = books.find((book) => book.id === editingBookID);
+
+    useEffect(() => {
+        if (editingBookID === null) return;
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === 'Escape') {
+                setEditingBookID(null);
+                setNewTitle('');
+            }
+        }
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [editingBookID]);
 
     /**
      * Loads the user's complete list of books.
@@ -77,10 +98,16 @@ export default function Library(): JSX.Element {
             results.forEach((result, i) => {
                 const id = pendingBookIDs[i];
                 if (!result.success) {
-                    errors.push(`Could not check book ${id}: ${result.error}`);
+                    if (!notifiedCheckFailures.current.has(id)) {
+                        errors.push(
+                            `Could not check book ${id}: ${result.error}`,
+                        );
+                        notifiedCheckFailures.current.add(id);
+                    }
                     return;
                 }
 
+                notifiedCheckFailures.current.delete(id);
                 const book = result.book;
                 setBooks((prev) =>
                     prev.some((b) => b.id === id)
@@ -91,11 +118,11 @@ export default function Library(): JSX.Element {
                 if (book.status === 'processing') return;
                 finished.push(id);
                 if (book.status === 'ready')
-                    setUploadMessage(`Book ${id} is ready.`);
+                    notify(`Book ${id} is ready.`, 'success');
                 else errors.push(`Processing failed for book ${id}.`);
             });
 
-            if (errors.length) setUploadError(errors.join(' '));
+            if (errors.length) notify(errors.join(' '), 'error');
 
             if (finished.length) {
                 setPendingBookIDs((ids) =>
@@ -114,7 +141,7 @@ export default function Library(): JSX.Element {
             cancelled = true;
             window.clearTimeout(timeoutId);
         };
-    }, [pendingBookIDs]);
+    }, [notify, pendingBookIDs]);
 
     useEffect(() => {
         let ignoreResult = false;
@@ -133,6 +160,7 @@ export default function Library(): JSX.Element {
                 setBooks(result.books);
             } else {
                 setError(result.error);
+                notify(`Could not load books: ${result.error}`);
             }
             setIsLoading(false);
         }
@@ -141,7 +169,7 @@ export default function Library(): JSX.Element {
         return () => {
             ignoreResult = true;
         };
-    }, [loadBooks]);
+    }, [loadBooks, notify]);
 
     /**
      * Deletes a book by ID and removes it from the displayed library.
@@ -152,11 +180,10 @@ export default function Library(): JSX.Element {
         });
 
         if (!result.success) {
-            setActionError(`Could not delete the book: ${result.error}`);
+            notify(`Could not delete the book: ${result.error}`, 'error');
             return;
         }
 
-        setActionError(null);
         setBooks((currentBooks) =>
             currentBooks.filter((book) => book.id !== result.bookId),
         );
@@ -168,19 +195,17 @@ export default function Library(): JSX.Element {
     async function handleUpload(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!selectedFile) {
-            setUploadError('Choose a PDF file to upload.');
+            notify('Choose a PDF file to upload.', 'error');
             return;
         }
 
         const form = event.currentTarget;
         setIsUploading(true);
-        setUploadError(null);
-        setUploadMessage(null);
 
         try {
             const result = await uploadBook(selectedFile);
             if (!result.success) {
-                setUploadError(result.error);
+                notify(result.error, 'error');
                 return;
             }
             setPendingBookIDs((prevIDs) => [...prevIDs, result.bookId]);
@@ -191,12 +216,13 @@ export default function Library(): JSX.Element {
                 setError(null);
                 setIsLoading(false);
             } else {
-                setUploadError(
+                notify(
                     `Upload accepted, but the library could not be refreshed: ${booksResult.error}`,
+                    'error',
                 );
             }
 
-            setUploadMessage('Upload accepted. The book is being processed.');
+            notify('Upload accepted. The book is being processed.', 'success');
             setSelectedFile(null);
             form.reset();
         } finally {
@@ -214,7 +240,7 @@ export default function Library(): JSX.Element {
         event.preventDefault();
         const title = newTitle.trim();
         if (!title) {
-            setActionError('Enter a title before saving.');
+            notify('Enter a title before saving.');
             return;
         }
 
@@ -224,11 +250,10 @@ export default function Library(): JSX.Element {
         });
 
         if (!result.success) {
-            setActionError(`Could not rename the book: ${result.error}`);
+            notify(`Could not rename the book: ${result.error}`);
             return;
         }
 
-        setActionError(null);
         setEditingBookID(null);
         setNewTitle('');
         setBooks((prevBooks) =>
@@ -301,35 +326,10 @@ export default function Library(): JSX.Element {
                         placeholder="Search your library"
                         aria-label="Search your library"
                     />
-                    {searchQuery && (
-                        <button
-                            type="button"
-                            className="cursor-pointer border-0 bg-transparent text-2xl leading-none text-app-muted"
-                            onClick={() => setSearchQuery('')}
-                            aria-label="Clear search"
-                        >
-                            ×
-                        </button>
-                    )}
                 </label>
             </section>
 
-            {(uploadError || actionError) && (
-                <p className="my-3 text-sm leading-6 text-app-danger" role="alert">
-                    {uploadError || actionError}
-                </p>
-            )}
-            {uploadMessage && (
-                <p className="my-3 text-sm leading-6 text-app-success" role="status">
-                    {uploadMessage}
-                </p>
-            )}
             {isLoading && <p className="py-16 text-center text-app-muted">Loading your books…</p>}
-            {error && (
-                <p className="my-3 text-sm leading-6 text-app-danger" role="alert">
-                    Could not load books: {error}
-                </p>
-            )}
             {!isLoading && !error && books.length === 0 && (
                 <div className="px-5 py-16 text-center text-app-muted">
                     <h2 className="mb-2 font-heading text-2xl font-semibold tracking-tight text-app-text">
@@ -387,7 +387,6 @@ export default function Library(): JSX.Element {
                                             onClick={() => {
                                                 setEditingBookID(book.id);
                                                 setNewTitle(book.title);
-                                                setActionError(null);
                                             }}
                                         >
                                             Rename
@@ -401,50 +400,87 @@ export default function Library(): JSX.Element {
                                         </button>
                                     </div>
                                 )}
-                                {editingBookID === book.id && (
-                                    <form
-                                        className="absolute -right-2 -bottom-2 -left-2 z-20 grid gap-2 rounded-xl border border-app-border bg-app-surface p-3 shadow-xl shadow-black/20"
-                                        onSubmit={(event) =>
-                                            void handleTitleChange(event, book.id)
-                                        }
-                                    >
-                                        <label className="text-xs font-semibold" htmlFor={`rename-${book.id}`}>
-                                            Book title
-                                        </label>
-                                        <input
-                                            className={`${textInput} min-h-10 px-2.5`}
-                                            id={`rename-${book.id}`}
-                                            value={newTitle}
-                                            onChange={(event) =>
-                                                setNewTitle(event.target.value)
-                                            }
-                                            autoFocus
-                                            required
-                                        />
-                                        <div className="flex justify-end gap-2">
-                                            <button
-                                                type="button"
-                                                className={`${buttonOutline} min-h-8 rounded-lg px-2.5 text-xs`}
-                                                onClick={() => {
-                                                    setEditingBookID(null);
-                                                    setNewTitle('');
-                                                }}
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                type="submit"
-                                                className={`${buttonPrimary} min-h-8 rounded-lg px-2.5 text-xs`}
-                                            >
-                                                Save
-                                            </button>
-                                        </div>
-                                    </form>
-                                )}
                             </article>
                         );
                     })}
                 </section>
+            )}
+            {editingBook && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-md"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setEditingBookID(null);
+                            setNewTitle('');
+                        }
+                    }}
+                >
+                    <section
+                        className="relative w-full max-w-md rounded-2xl border border-app-border bg-app-surface p-6 text-app-text shadow-2xl shadow-black/30 sm:p-8"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="rename-book-heading"
+                    >
+                        <button
+                            type="button"
+                            className="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-full text-2xl leading-none text-app-muted transition hover:bg-app-background hover:text-app-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-primary"
+                            onClick={() => {
+                                setEditingBookID(null);
+                                setNewTitle('');
+                            }}
+                            aria-label="Close rename form"
+                        >
+                            ×
+                        </button>
+                        <h2
+                            className="mb-1 pr-10 font-heading text-2xl font-semibold tracking-tight"
+                            id="rename-book-heading"
+                        >
+                            Rename book
+                        </h2>
+                        <p className="mb-6 text-sm text-app-muted">
+                            Update the title for “{editingBook.title}”.
+                        </p>
+                        <form
+                            className="grid gap-4"
+                            onSubmit={(event) =>
+                                void handleTitleChange(event, editingBook.id)
+                            }
+                        >
+                            <label
+                                className="text-sm font-semibold"
+                                htmlFor="rename-book-title"
+                            >
+                                Book title
+                            </label>
+                            <input
+                                className={textInput}
+                                id="rename-book-title"
+                                value={newTitle}
+                                onChange={(event) =>
+                                    setNewTitle(event.target.value)
+                                }
+                                autoFocus
+                                required
+                            />
+                            <div className="mt-2 flex justify-end gap-3">
+                                <button
+                                    type="button"
+                                    className={buttonOutline}
+                                    onClick={() => {
+                                        setEditingBookID(null);
+                                        setNewTitle('');
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                                <button type="submit" className={buttonPrimary}>
+                                    Save title
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
             )}
         </main>
     );

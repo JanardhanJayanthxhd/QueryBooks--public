@@ -4,6 +4,7 @@ import type { JSX } from 'react/jsx-runtime';
 import type { History } from '../types/constants';
 import { fetchAIResponse } from '../api/chatRequests';
 import { getBookById, type Book } from '../api/bookRequests';
+import useNotifications from '../hooks/Notifications';
 import { buttonPrimary } from '../styles';
 
 const defaultQuestions = [
@@ -16,9 +17,9 @@ export default function Chat(): JSX.Element {
     const [query, setQuery] = useState('');
     const [history, setHistory] = useState<History[]>([]);
     const [isSending, setIsSending] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [book, setBook] = useState<Book | null>(null);
     const [bookError, setBookError] = useState<string | null>(null);
+    const { notify } = useNotifications();
     const { bookID } = useParams();
 
     async function sendQuery(queryText: string): Promise<void> {
@@ -35,7 +36,6 @@ export default function Chat(): JSX.Element {
         }
 
         setIsSending(true);
-        setError(null);
         setQuery('');
         setHistory((previousHistory) => [
             ...previousHistory,
@@ -51,7 +51,7 @@ export default function Chat(): JSX.Element {
             });
 
             if (!result.success) {
-                setError(result.error);
+                notify(result.error);
                 return;
             }
 
@@ -90,11 +90,11 @@ export default function Chat(): JSX.Element {
             setBook(null);
             setBookError(null);
             setHistory([]);
-            setError(null);
             if (result.success) {
                 setBook(result.book);
             } else {
                 setBookError(result.error);
+                notify(`Could not load this book: ${result.error}`);
             }
         }
 
@@ -102,16 +102,11 @@ export default function Chat(): JSX.Element {
         return () => {
             cancelled = true;
         };
-    }, [bookID]);
+    }, [bookID, notify]);
 
     return (
         <main className="mx-auto flex min-h-[calc(100vh-120px)] w-[calc(100%-28px)] max-w-[1020px] flex-col sm:w-[calc(100%-40px)]">
             <section className="mx-auto flex w-full max-w-[760px] flex-1 flex-col py-4 sm:py-7">
-                {bookError && (
-                    <p className="mb-5 text-sm leading-6 text-app-danger" role="alert">
-                        Could not load this book: {bookError}
-                    </p>
-                )}
                 {!bookError && !book && (
                     <p className="flex-1 py-16 text-center text-sm text-app-muted">
                         Opening your book…
@@ -195,11 +190,6 @@ export default function Chat(): JSX.Element {
                 <p className="mt-2.5 mb-0 text-[11px] text-app-muted">
                     Enter to send · Shift + Enter for a new line
                 </p>
-                {error && (
-                    <p className="mt-3 mb-0 text-sm text-app-danger" role="alert">
-                        {error}
-                    </p>
-                )}
             </section>
         </main>
     );

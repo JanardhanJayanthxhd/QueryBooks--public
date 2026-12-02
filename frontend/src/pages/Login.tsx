@@ -6,26 +6,26 @@ import { loginUser } from '../api/authRequests';
 import GradientBackground from '../components/GradientBackground';
 import ThemeToggle from '../components/ThemeToggle';
 import PasswordField from '../components/PasswordField';
+import useNotifications from '../hooks/Notifications';
 import bookIcon from '../../assets/icons/book_main.png';
 import { buttonPrimary, textInput } from '../styles';
 
 export default function Login(): JSX.Element {
     const [emailID, setEmailID] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { setUser } = useUser();
+    const { notify } = useNotifications();
     const navigate = useNavigate();
 
     async function loginWithUserInfo(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        setError(null);
         setIsSubmitting(true);
 
         try {
             const result = await loginUser({ email: emailID, password });
             if (!result.success) {
-                setError(result.error);
+                notify(result.error);
                 return;
             }
 
@@ -102,11 +102,6 @@ export default function Login(): JSX.Element {
                             onChange={setPassword}
                             placeholder="Enter your password"
                         />
-                        {error && (
-                            <p className="text-sm leading-6 text-app-danger" role="alert">
-                                {error}
-                            </p>
-                        )}
                         <button
                             type="submit"
                             className={`${buttonPrimary} mt-3 min-h-12 w-full`}
