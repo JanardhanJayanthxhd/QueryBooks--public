@@ -111,67 +111,74 @@ export default function Chat(): JSX.Element {
 
     return (
         <main className="mx-auto flex min-h-[calc(100dvh-121px)] w-[calc(100%-28px)] max-w-[1020px] flex-col sm:w-[calc(100%-40px)]">
-            <section className="mx-auto flex w-full max-w-[760px] flex-1 flex-col py-4 sm:py-7">
-                {!bookError && !book && (
-                    <p className="flex-1 py-16 text-center text-sm text-app-muted">
-                        Opening your book…
-                    </p>
-                )}
-                {book && history.length === 0 && (
-                    <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-center text-app-muted">
-                        <h1 className="m-0 max-w-full truncate font-heading text-[clamp(1.9rem,7vw,3rem)] leading-tight font-semibold tracking-[-0.065em] text-app-text">
-                            {book.title}?
-                        </h1>
-                        <div className="mt-7 grid w-full max-w-[680px] grid-cols-1 items-start gap-3 text-left sm:grid-cols-3">
-                            {defaultQuestions.map((question) => (
-                                <button
-                                    className="flex items-start gap-3 rounded-2xl border border-app-border bg-app-surface p-4 text-left text-sm leading-6 text-app-text shadow-sm shadow-black/5 transition hover:-translate-y-1 hover:border-app-primary hover:shadow-md disabled:cursor-wait disabled:opacity-60"
-                                    key={question}
-                                    type="button"
-                                    onClick={() => void sendQuery(question)}
-                                    disabled={isSending}
-                                >
-                                    <span>{question}</span>
-                                </button>
-                            ))}
+            <section className="mx-auto flex w-full max-w-[1020px] flex-1 flex-col py-4 sm:py-7">
+                <div className="flex-1">
+                    {!bookError && !book && (
+                        <p className="mx-auto flex min-h-full w-full max-w-[760px] items-center justify-center py-16 text-center text-sm text-app-muted">
+                            Opening your book…
+                        </p>
+                    )}
+                    {book && history.length === 0 && (
+                        <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col items-center justify-center px-4 py-12 text-center text-app-muted">
+                            <h1 className="m-0 max-w-full truncate font-heading text-[clamp(1.9rem,7vw,3rem)] leading-tight font-semibold tracking-[-0.065em] text-app-text">
+                                {book.title}?
+                            </h1>
+                            <div className="mt-7 grid w-full max-w-[680px] grid-cols-1 items-start gap-3 text-left sm:grid-cols-3">
+                                {defaultQuestions.map((question) => (
+                                    <button
+                                        className="flex items-start gap-3 rounded-2xl border border-app-border bg-app-surface p-4 text-left text-sm leading-6 text-app-text shadow-sm shadow-black/5 transition hover:-translate-y-1 hover:border-app-primary hover:shadow-md disabled:cursor-wait disabled:opacity-60"
+                                        key={question}
+                                        type="button"
+                                        onClick={() => void sendQuery(question)}
+                                        disabled={isSending}
+                                    >
+                                        <span>{question}</span>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
-                    </div>
-                )}
-                <div className="flex flex-col gap-6 py-7" aria-live="polite">
-                    {history.map((message, index) => (
-                        <article
-                            className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}
-                            key={`${index}-${message.role}`}
-                        >
-                            {message.role === 'assistant' && (
-                                <span
-                                    className="grid size-[30px] shrink-0 place-items-center rounded-full border border-app-border bg-app-surface font-heading text-[9px] font-bold text-app-primary"
-                                    aria-hidden="true"
-                                >
-                                    QB
-                                </span>
-                            )}
-                            <p
-                                className={`m-0 max-w-[90%] text-sm leading-7 whitespace-pre-wrap sm:max-w-[86%] sm:text-base ${message.role === 'user' ? 'rounded-[19px] rounded-br-[5px] bg-app-primary px-4 py-3 text-white' : 'pt-1.5 text-app-text'}`}
-                            >
-                                {message.content}
-                            </p>
-                        </article>
-                    ))}
-                    {isSending && (
+                    )}
+                    {history.length > 0 && (
                         <div
-                            className="flex items-center gap-1.5 py-1 pl-10"
-                            role="status"
+                            className="mx-auto flex w-full max-w-[760px] flex-col gap-6 py-7"
+                            aria-live="polite"
                         >
-                            <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60" />
-                            <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60 [animation-delay:120ms]" />
-                            <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60 [animation-delay:240ms]" />
-                            <span className="sr-only">Thinking</span>
+                            {history.map((message, index) => (
+                                <article
+                                    className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : ''}`}
+                                    key={`${index}-${message.role}`}
+                                >
+                                    {message.role === 'assistant' && (
+                                        <span
+                                            className="grid size-[30px] shrink-0 place-items-center rounded-full border border-app-border bg-app-surface font-heading text-[9px] font-bold text-app-primary"
+                                            aria-hidden="true"
+                                        >
+                                            QB
+                                        </span>
+                                    )}
+                                    <p
+                                        className={`m-0 max-w-[90%] text-sm leading-7 whitespace-pre-wrap sm:max-w-[86%] sm:text-base ${message.role === 'user' ? 'rounded-[19px] rounded-br-[5px] bg-app-primary px-4 py-3 text-white' : 'pt-1.5 text-app-text'}`}
+                                    >
+                                        {message.content}
+                                    </p>
+                                </article>
+                            ))}
+                            {isSending && (
+                                <div
+                                    className="flex items-center gap-1.5 py-1 pl-10"
+                                    role="status"
+                                >
+                                    <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60" />
+                                    <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60 [animation-delay:120ms]" />
+                                    <span className="size-1.5 animate-bounce rounded-full bg-app-muted/60 [animation-delay:240ms]" />
+                                    <span className="sr-only">Thinking</span>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
                 <form
-                    className="flex min-h-[62px] items-end gap-2 rounded-[18px] border border-app-border bg-app-surface p-2.5 pl-3.5 shadow-lg shadow-black/5 transition focus-within:border-app-primary sm:gap-3 sm:pl-[17px]"
+                    className="mx-auto mt-3 flex min-h-[62px] w-full max-w-[760px] shrink-0 items-end gap-2 rounded-[18px] border border-app-border bg-app-surface p-2.5 pl-3.5 shadow-lg shadow-black/5 transition focus-within:border-app-primary sm:gap-3 sm:pl-[17px]"
                     onSubmit={handleQuery}
                 >
                     <textarea

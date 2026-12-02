@@ -60,4 +60,4 @@ async def hw():
 
 # TO RUN LOCALLY
 if __name__ == "__main__":
-    uvicorn.run(app, port=5002, host="0.0.0.0")
+    uvicorn.run(app=app, port=5002, host="0.0.0.0", reload=True)

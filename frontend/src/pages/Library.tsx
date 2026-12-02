@@ -18,6 +18,7 @@ import { POLL_INTERVAL_MS } from '../types/constants';
 import { Link } from 'react-router';
 import useUser from '../hooks/User';
 import useNotifications from '../hooks/Notifications';
+import ScrollToTopButton from '../components/ScrollToTopButton';
 import {
     buttonDanger,
     buttonOutline,
@@ -580,6 +581,7 @@ export default function Library(): JSX.Element {
                     </section>
                 </div>
             )}
+            <ScrollToTopButton />
         </main>
     );
 }

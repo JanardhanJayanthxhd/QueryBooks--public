@@ -38,7 +38,7 @@ class BookService(AbstractBookService):
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Book already exists for this user",
+                detail="This book is already in your library.",
             )
         book = Book(
             user_id=user_id,

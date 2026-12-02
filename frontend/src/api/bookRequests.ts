@@ -1,3 +1,4 @@
+import axios from 'axios';
 import backendAPIInstance from './beClient';
 import { UNKNOWN_ERROR_MESSAGE } from '../types/constants';
 
@@ -43,7 +44,21 @@ type RenameBookTItleResults =
 type RequestFailure = { success: false; error: string };
 
 function toRequestFailure(error: unknown): RequestFailure {
-    const message =
+    let message: string | undefined;
+
+    if (axios.isAxiosError(error)) {
+        const responseData: unknown = error.response?.data;
+        if (
+            typeof responseData === 'object' &&
+            responseData !== null &&
+            'detail' in responseData &&
+            typeof responseData.detail === 'string'
+        ) {
+            message = responseData.detail;
+        }
+    }
+
+    message ??=
         error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
     console.error(message);
     return { success: false, error: message };

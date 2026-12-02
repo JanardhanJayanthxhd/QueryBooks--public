@@ -71,8 +71,10 @@ async def upload_book(
             title=title,
             original_filename=file.filename,
             file_hash=file_hash,
-            page_count=None,
+            page_count=0,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception("Failed to create book: %s", e)
         raise HTTPException(status_code=500, detail="Failed to create book") from e
