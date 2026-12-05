@@ -53,15 +53,11 @@ export default function Login(): JSX.Element {
                     <ThemeToggle variant="inverted" />
                 </div>
                 <div className="relative z-10 my-8 max-w-[520px] py-5 md:my-auto md:py-16">
-                    <p className="mb-4 font-heading text-xs font-bold tracking-[0.12em] text-[#e8c7a7] uppercase">
-                        A whole library, within reach
-                    </p>
                     <h1 className="mb-5 text-[clamp(2.5rem,6vw,5.3rem)] leading-[0.99] font-semibold tracking-[-0.07em]">
-                        Your next question is waiting.
+                        Pick up where you left off.
                     </h1>
                     <p className="m-0 max-w-[390px] text-sm leading-7 text-white/75 sm:text-base">
-                        Bring your books along. Find the ideas you underlined
-                        and the ones you haven’t found yet.
+                        Log in to continue exploring your library.
                     </p>
                 </div>
                 <span className="relative z-10 hidden text-xs tracking-[0.08em] text-white/60 md:block">
@@ -70,15 +66,9 @@ export default function Login(): JSX.Element {
             </section>
             <section className="grid place-items-center bg-app-surface px-6 py-12 sm:px-10 md:px-12 lg:px-[7vw]">
                 <div className="w-full max-w-[420px]">
-                    <p className="mb-3 font-heading text-xs font-bold tracking-[0.12em] text-app-primary uppercase">
-                        Welcome back
-                    </p>
-                    <h2 className="m-0 font-heading text-3xl leading-tight font-semibold tracking-[-0.065em] sm:text-4xl">
-                        Pick up where you left off.
+                    <h2 className="m-0 mb-8 font-heading text-3xl leading-tight font-semibold tracking-[-0.065em] sm:text-4xl">
+                        Login
                     </h2>
-                    <p className="mt-3 mb-8 text-sm leading-6 text-app-muted">
-                        Log in to continue exploring your library.
-                    </p>
                     <form className="grid gap-2.5" onSubmit={loginWithUserInfo}>
                         <label className="mt-2 text-sm font-semibold" htmlFor="login-email">
                             Email

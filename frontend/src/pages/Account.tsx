@@ -33,13 +33,7 @@ export default function Account(): JSX.Element {
 
     return (
         <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-7 sm:py-14 lg:px-10">
-            <Link
-                to="/library"
-                className="text-sm font-semibold text-app-primary hover:underline"
-            >
-                Back to library
-            </Link>
-            <header className="mt-6">
+            <header>
                 <p className="mb-2 text-xs font-bold tracking-[0.12em] text-app-primary uppercase">
                     Account
                 </p>

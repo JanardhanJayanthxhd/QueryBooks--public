@@ -18,16 +18,28 @@ export default function OAuthButtons(): JSX.Element {
                 or continue with
                 <span className="h-px flex-1 bg-app-border" />
             </div>
-            {providers.map(({ id, label, icon }) => (
-                <a
-                    key={id}
-                    className={`${buttonOutline} w-full`}
-                    href={`${backendUrl}/auth/${id}/login`}
-                >
-                    <img className="size-5 object-contain" src={icon} alt="" />
-                    Continue with {label}
-                </a>
-            ))}
+            <div className="grid grid-cols-2 gap-3">
+                {providers.map(({ id, label, icon }) => (
+                    <a
+                        key={id}
+                        className={`${buttonOutline} group relative w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-primary`}
+                        href={`${backendUrl}/auth/${id}/login`}
+                        aria-label={`Continue with ${label}`}
+                    >
+                        <img
+                            className="size-6 object-contain"
+                            src={icon}
+                            alt=""
+                        />
+                        <span
+                            role="tooltip"
+                            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 rounded-md bg-app-text px-2.5 py-1.5 text-xs whitespace-nowrap text-app-background opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                        >
+                            Continue with {label}
+                        </span>
+                    </a>
+                ))}
+            </div>
         </div>
     );
 }
