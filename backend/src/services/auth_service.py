@@ -5,20 +5,21 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 
 from src.core.constants import settings
+from src.core.oauth_provider import OAuthProvider
 from src.core.utility import hash_str
 from src.interface.auth_repo import AbstractAuthRepo
 from src.interface.auth_service import AbstractAuthService
 from src.models.user import User
-
-OAUTH_PROVIDER = "google"
 
 
 class AuthService(AbstractAuthService):
     def __init__(self, repo: AbstractAuthRepo) -> None:
         self.repo = repo
 
-    def get_or_create_google_user(self, subject: str, email: str, name: str) -> User:
-        identity = self.repo.find_oauth_identity(OAUTH_PROVIDER, subject)
+    def get_or_create_oauth_user(
+        self, provider: OAuthProvider, subject: str, email: str, name: str
+    ) -> User:
+        identity = self.repo.find_oauth_identity(provider, subject)
         if identity:
             user = self.repo.find_user_by_id(identity.user_id)
             if not user:
@@ -33,64 +34,69 @@ class AuthService(AbstractAuthService):
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
                     "A QueryBooks account already uses this email. Sign in to "
-                    "that account and explicitly link Google before using "
-                    "Google sign-in."
+                    f"that account and explicitly link {provider.value.title()} "
+                    f"before using {provider.value.title()} sign-in."
                 ),
             )
 
-        user_name = self._unique_user_name(name, email)
+        user_name = self._unique_user_name(name, email, provider)
         try:
-            return self.repo.create_google_user(
+            return self.repo.create_oauth_user(
                 name=user_name,
                 email=email,
                 subject=subject,
-                provider=OAUTH_PROVIDER,
+                provider=provider,
             )
         except IntegrityError as error:
             self.repo.rollback()
-            identity = self.repo.find_oauth_identity(OAUTH_PROVIDER, subject)
+            identity = self.repo.find_oauth_identity(provider, subject)
             if identity:
                 user = self.repo.find_user_by_id(identity.user_id)
                 if user:
                     return user
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="The account could not be created; please retry Google sign-in.",
+                detail=(
+                    "The account could not be created; please retry "
+                    f"{provider.value.title()} sign-in."
+                ),
             ) from error
 
-    def link_google_identity(self, user_id: int, subject: str) -> None:
+    def link_oauth_identity(
+        self, provider: OAuthProvider, user_id: int, subject: str
+    ) -> None:
         if not self.repo.find_user_by_id(user_id):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="The QueryBooks account for this linking request no longer exists",
             )
 
-        identity = self.repo.find_oauth_identity(OAUTH_PROVIDER, subject)
+        identity = self.repo.find_oauth_identity(provider, subject)
         if identity:
             if identity.user_id != user_id:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="This Google account is already linked to another user",
+                    detail=f"This {provider.value.title()} account is already linked to another user",
                 )
             return
 
-        if self.repo.find_oauth_identity_for_user(user_id, OAUTH_PROVIDER):
+        if self.repo.find_oauth_identity_for_user(user_id, provider):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="A Google account is already linked to this QueryBooks account",
+                detail=f"A {provider.value.title()} account is already linked to this QueryBooks account",
             )
 
         try:
             self.repo.create_oauth_identity(
                 user_id=user_id,
                 subject=subject,
-                provider=OAUTH_PROVIDER,
+                provider=provider,
             )
         except IntegrityError as error:
             self.repo.rollback()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This Google account could not be linked",
+                detail=f"This {provider.value.title()} account could not be linked",
             ) from error
 
     def create_user_session(self, user_id: int) -> tuple[str, int]:
@@ -108,10 +114,14 @@ class AuthService(AbstractAuthService):
     def revoke_user_session(self, session_token: str) -> None:
         self.repo.delete_user_session(token_hash=hash_str(session_token))
 
-    def _unique_user_name(self, preferred_name: str, email: str) -> str:
-        base = (preferred_name.strip() or email.partition("@")[0] or "Google user")[
-            :150
-        ]
+    def _unique_user_name(
+        self,
+        preferred_name: str,
+        email: str,
+        provider: OAuthProvider = OAuthProvider.GOOGLE,
+    ) -> str:
+        fallback = f"{provider.value.title()} user"
+        base = (preferred_name.strip() or email.partition("@")[0] or fallback)[:150]
         if not self.repo.user_name_exists(base):
             return base
 

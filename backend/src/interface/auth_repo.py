@@ -1,17 +1,20 @@
 from abc import ABC, abstractmethod
 
+from src.core.oauth_provider import OAuthProvider
 from src.models.auth import OAuthIdentity
 from src.models.user import User
 
 
 class AbstractAuthRepo(ABC):
     @abstractmethod
-    def find_oauth_identity(self, provider: str, subject: str) -> OAuthIdentity | None:
+    def find_oauth_identity(
+        self, provider: OAuthProvider, subject: str
+    ) -> OAuthIdentity | None:
         raise NotImplementedError
 
     @abstractmethod
     def find_oauth_identity_for_user(
-        self, user_id: int, provider: str
+        self, user_id: int, provider: OAuthProvider
     ) -> OAuthIdentity | None:
         raise NotImplementedError
 
@@ -28,13 +31,15 @@ class AbstractAuthRepo(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def create_google_user(
-        self, name: str, email: str, subject: str, provider: str
+    def create_oauth_user(
+        self, name: str, email: str, subject: str, provider: OAuthProvider
     ) -> User:
         raise NotImplementedError
 
     @abstractmethod
-    def create_oauth_identity(self, user_id: int, subject: str, provider: str) -> None:
+    def create_oauth_identity(
+        self, user_id: int, subject: str, provider: OAuthProvider
+    ) -> None:
         raise NotImplementedError
 
     @abstractmethod

@@ -157,12 +157,14 @@ def test_google_claim_validation_requires_verified_email():
 
 
 def test_new_google_identity_creates_passwordless_user(test_db_session):
+    from src.core.oauth_provider import OAuthProvider
     from src.repository.auth_repo import AuthRepository
     from src.services.auth_service import AuthService
     from src.models.auth import OAuthIdentity
 
     service = AuthService(repo=AuthRepository(session=test_db_session))
-    user = service.get_or_create_google_user(
+    user = service.get_or_create_oauth_user(
+        provider=OAuthProvider.GOOGLE,
         subject="google-subject-123",
         email="new-user@example.com",
         name="New User",
@@ -179,12 +181,14 @@ def test_new_google_identity_creates_passwordless_user(test_db_session):
 def test_google_sign_in_does_not_automatically_link_matching_email(
     test_db_session, test_user
 ):
+    from src.core.oauth_provider import OAuthProvider
     from src.repository.auth_repo import AuthRepository
     from src.services.auth_service import AuthService
 
     service = AuthService(repo=AuthRepository(session=test_db_session))
     with pytest.raises(HTTPException) as error:
-        service.get_or_create_google_user(
+        service.get_or_create_oauth_user(
+            provider=OAuthProvider.GOOGLE,
             subject="another-google-subject",
             email=test_user.email,
             name=test_user.name,
@@ -196,13 +200,17 @@ def test_google_sign_in_does_not_automatically_link_matching_email(
 def test_explicit_link_associates_google_identity_with_existing_user(
     test_db_session, test_user
 ):
+    from src.core.oauth_provider import OAuthProvider
     from src.repository.auth_repo import AuthRepository
     from src.services.auth_service import AuthService
 
     service = AuthService(repo=AuthRepository(session=test_db_session))
-    service.link_google_identity(test_user.id, "existing-google-subject")
+    service.link_oauth_identity(
+        OAuthProvider.GOOGLE, test_user.id, "existing-google-subject"
+    )
 
-    linked_user = service.get_or_create_google_user(
+    linked_user = service.get_or_create_oauth_user(
+        provider=OAuthProvider.GOOGLE,
         subject="existing-google-subject",
         email="a-different-google-email@example.com",
         name="Different Name",
@@ -214,6 +222,7 @@ def test_explicit_link_associates_google_identity_with_existing_user(
 def test_google_identity_cannot_be_linked_to_two_users(test_db_session, test_user):
     from fastapi import HTTPException
 
+    from src.core.oauth_provider import OAuthProvider
     from src.models.user import User
     from src.repository.auth_repo import AuthRepository
     from src.services.auth_service import AuthService
@@ -227,9 +236,33 @@ def test_google_identity_cannot_be_linked_to_two_users(test_db_session, test_use
     test_db_session.add(other_user)
     test_db_session.commit()
     test_db_session.refresh(other_user)
-    service.link_google_identity(test_user.id, "owned-google-subject")
+    service.link_oauth_identity(
+        OAuthProvider.GOOGLE, test_user.id, "owned-google-subject"
+    )
 
     with pytest.raises(HTTPException) as error:
-        service.link_google_identity(other_user.id, "owned-google-subject")
+        service.link_oauth_identity(
+            OAuthProvider.GOOGLE, other_user.id, "owned-google-subject"
+        )
 
     assert error.value.status_code == 409
+
+
+def test_new_github_identity_uses_provider_subject(test_db_session):
+    from src.core.oauth_provider import OAuthProvider
+    from src.repository.auth_repo import AuthRepository
+    from src.services.auth_service import AuthService
+    from src.models.auth import OAuthIdentity
+
+    service = AuthService(repo=AuthRepository(session=test_db_session))
+    user = service.get_or_create_oauth_user(
+        provider=OAuthProvider.GITHUB,
+        subject="123456",
+        email="github-user@example.com",
+        name="GitHub User",
+    )
+
+    identity = test_db_session.query(OAuthIdentity).one()
+    assert user.email == "github-user@example.com"
+    assert identity.provider == "github"
+    assert identity.provider_subject == "123456"

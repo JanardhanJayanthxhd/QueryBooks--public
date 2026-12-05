@@ -45,6 +45,9 @@ class Settings(BaseSettings, metaclass=Singleton):
     GOOGLE_CLIENT_ID: str = Field(min_length=1, alias="GOOGLE_CLIENT_ID")
     GOOGLE_CLIENT_SECRET: str = Field(min_length=1, alias="GOOGLE_CLIENT_SECRET")
     GOOGLE_REDIRECT_URI: str = Field(min_length=1, alias="GOOGLE_REDIRECT_URI")
+    GITHUB_CLIENT_ID: str = Field(alias="GITHUB_CLIENT_ID")
+    GITHUB_CLIENT_SECRET: str = Field(alias="GITHUB_CLIENT_SECRET")
+    GITHUB_REDIRECT_URI: str = Field(alias="GITHUB_REDIRECT_URI")
     OAUTH_STATE_SECRET_KEY: str = Field(min_length=1, alias="OAUTH_STATE_SECRET_KEY")
     SESSION_COOKIE_SECURE: bool = Field(default=True, alias="SESSION_COOKIE_SECURE")
     SESSION_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = Field(
@@ -54,9 +57,7 @@ class Settings(BaseSettings, metaclass=Singleton):
         default=604800, gt=0, alias="SESSION_LIFETIME_SECONDS"
     )
 
-    LLM_PROVIDER: Literal["openai", "ollama"] = Field(
-        default="openai", alias="LLM_PROVIDER"
-    )
+    LLM_PROVIDER: Literal["openai", "ollama"] = Field(alias="LLM_PROVIDER")
     TOP_K: int = Field(default=5, gt=0, alias="TOP_K")
 
     # openi

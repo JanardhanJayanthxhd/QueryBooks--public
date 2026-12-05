@@ -1,15 +1,20 @@
 from abc import ABC, abstractmethod
 
+from src.core.oauth_provider import OAuthProvider
 from src.models.user import User
 
 
 class AbstractAuthService(ABC):
     @abstractmethod
-    def get_or_create_google_user(self, subject: str, email: str, name: str) -> User:
+    def get_or_create_oauth_user(
+        self, provider: OAuthProvider, subject: str, email: str, name: str
+    ) -> User:
         raise NotImplementedError
 
     @abstractmethod
-    def link_google_identity(self, user_id: int, subject: str) -> None:
+    def link_oauth_identity(
+        self, provider: OAuthProvider, user_id: int, subject: str
+    ) -> None:
         raise NotImplementedError
 
     @abstractmethod

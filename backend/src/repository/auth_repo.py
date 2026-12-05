@@ -1,6 +1,7 @@
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from src.core.oauth_provider import OAuthProvider
 from src.interface.auth_repo import AbstractAuthRepo
 from src.models.auth import OAuthIdentity, UserSession
 from src.models.user import User
@@ -10,19 +11,21 @@ class AuthRepository(AbstractAuthRepo):
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def find_oauth_identity(self, provider: str, subject: str) -> OAuthIdentity | None:
+    def find_oauth_identity(
+        self, provider: OAuthProvider, subject: str
+    ) -> OAuthIdentity | None:
         return (
             self.session.query(OAuthIdentity)
-            .filter_by(provider=provider, provider_subject=subject)
+            .filter_by(provider=provider.value, provider_subject=subject)
             .first()
         )
 
     def find_oauth_identity_for_user(
-        self, user_id: int, provider: str
+        self, user_id: int, provider: OAuthProvider
     ) -> OAuthIdentity | None:
         return (
             self.session.query(OAuthIdentity)
-            .filter_by(user_id=user_id, provider=provider)
+            .filter_by(user_id=user_id, provider=provider.value)
             .first()
         )
 
@@ -39,8 +42,8 @@ class AuthRepository(AbstractAuthRepo):
     def user_name_exists(self, name: str) -> bool:
         return self.session.query(User.id).filter_by(name=name).first() is not None
 
-    def create_google_user(
-        self, name: str, email: str, subject: str, provider: str
+    def create_oauth_user(
+        self, name: str, email: str, subject: str, provider: OAuthProvider
     ) -> User:
         user = User(name=name, email=email, password_hash=None)
         self.session.add(user)
@@ -48,7 +51,7 @@ class AuthRepository(AbstractAuthRepo):
         self.session.add(
             OAuthIdentity(
                 user_id=user.id,
-                provider=provider,
+                provider=provider.value,
                 provider_subject=subject,
             )
         )
@@ -56,11 +59,13 @@ class AuthRepository(AbstractAuthRepo):
         self.session.refresh(user)
         return user
 
-    def create_oauth_identity(self, user_id: int, subject: str, provider: str) -> None:
+    def create_oauth_identity(
+        self, user_id: int, subject: str, provider: OAuthProvider
+    ) -> None:
         self.session.add(
             OAuthIdentity(
                 user_id=user_id,
-                provider=provider,
+                provider=provider.value,
                 provider_subject=subject,
             )
         )
