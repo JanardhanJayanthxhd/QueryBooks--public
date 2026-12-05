@@ -2,12 +2,15 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import type { JSX } from 'react/jsx-runtime';
 import { useEffect, useState } from 'react';
 import useUser from '../hooks/User';
+import useNotifications from '../hooks/Notifications';
+import { logoutUser } from '../api/authRequests';
 import ThemeToggle from './ThemeToggle';
 import bookIcon from '../../assets/icons/book_main.png';
 import { buttonPrimary } from '../styles';
 
 export default function Header(): JSX.Element {
     const { user, setUser } = useUser();
+    const { notify } = useNotifications();
     const navigate = useNavigate();
     const location = useLocation();
     const [isScrolled, setIsScrolled] = useState(false);
@@ -21,7 +24,12 @@ export default function Header(): JSX.Element {
         return () => window.removeEventListener('scroll', updateScrollState);
     }, []);
 
-    function logout() {
+    async function logout() {
+        const result = await logoutUser();
+        if (!result.success) {
+            notify(result.error ?? 'Could not log out. Please try again.');
+            return;
+        }
         localStorage.removeItem('access_token');
         setUser(null);
         navigate('/', { replace: true });
@@ -52,6 +60,9 @@ export default function Header(): JSX.Element {
                             </span>
                             <Link to="/library" className="text-sm text-app-text transition hover:text-app-primary max-sm:text-xs">
                                 Library
+                            </Link>
+                            <Link to="/account" className="text-sm text-app-text transition hover:text-app-primary max-sm:text-xs">
+                                Account
                             </Link>
                             <button
                                 type="button"

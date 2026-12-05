@@ -1,3 +1,4 @@
+import axios from 'axios';
 import backendAPIInstance from './beClient';
 import {
     UNKNOWN_ERROR_MESSAGE,
@@ -24,9 +25,88 @@ type AuthResponse = {
     };
 };
 
+type CurrentUserResponse = {
+    message: AuthUser;
+};
+
 export type AuthResult =
     | { success: true; user: AuthUser }
     | { success: false; error: string };
+
+export type OAuthProvider = 'google' | 'github';
+
+export async function getCurrentUser(): Promise<AuthResult> {
+    try {
+        const { data } =
+            await backendAPIInstance.get<CurrentUserResponse>('/user/me');
+        if (
+            typeof data.message?.name !== 'string' ||
+            typeof data.message?.email !== 'string'
+        ) {
+            return {
+                success: false,
+                error: 'The server returned invalid user details.',
+            };
+        }
+        return { success: true, user: data.message };
+    } catch (error: unknown) {
+        const responseDetail = axios.isAxiosError<{ detail?: string }>(error)
+            ? error.response?.data?.detail
+            : undefined;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        return { success: false, error: responseDetail ?? message };
+    }
+}
+
+export async function logoutUser(): Promise<{
+    success: boolean;
+    error?: string;
+}> {
+    try {
+        await backendAPIInstance.post('/auth/logout');
+        return { success: true };
+    } catch (error: unknown) {
+        const responseDetail = axios.isAxiosError<{ detail?: string }>(error)
+            ? error.response?.data?.detail
+            : undefined;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        return { success: false, error: responseDetail ?? message };
+    }
+}
+
+export type OAuthLinkResult =
+    | { success: true; authorizationUrl: string }
+    | { success: false; error: string };
+
+export async function startOAuthLink(
+    provider: OAuthProvider,
+): Promise<OAuthLinkResult> {
+    try {
+        const { data } = await backendAPIInstance.post<{
+            authorization_url: string;
+        }>(`/auth/${provider}/link`);
+        if (
+            typeof data.authorization_url !== 'string' ||
+            data.authorization_url.length === 0
+        ) {
+            return {
+                success: false,
+                error: 'The server did not return an OAuth authorization URL.',
+            };
+        }
+        return { success: true, authorizationUrl: data.authorization_url };
+    } catch (error: unknown) {
+        const responseDetail = axios.isAxiosError<{ detail?: string }>(error)
+            ? error.response?.data?.detail
+            : undefined;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        console.error(responseDetail ?? message);
+        return { success: false, error: responseDetail ?? message };
+    }
+}
 
 async function submitAuthRequest(
     endpoint: AuthEndpoint,

@@ -9,6 +9,7 @@ import PasswordField from '../components/PasswordField';
 import useNotifications from '../hooks/Notifications';
 import bookIcon from '../../assets/icons/book_main.png';
 import { buttonPrimary, textInput } from '../styles';
+import OAuthButtons from '../components/OAuthButtons';
 
 export default function Register(): JSX.Element {
     const [emailID, setEmailID] = useState('');
@@ -128,6 +129,7 @@ export default function Register(): JSX.Element {
                             {isSubmitting ? 'Creating account…' : 'Create account'}
                         </button>
                     </form>
+                    <OAuthButtons />
                     <p className="mt-6 text-center text-sm text-app-muted">
                         Already have an account?{' '}
                         <Link className="font-semibold text-app-primary" to="/auth/login">

@@ -14,6 +14,7 @@ import {
 } from 'react-router';
 import Unauthorized from './pages/Unauthorized.tsx';
 import ProtectedRoute from './components/ProtectedRoute.tsx';
+import Account from './pages/Account.tsx';
 
 const router = createBrowserRouter(
     createRoutesFromElements(
@@ -23,6 +24,7 @@ const router = createBrowserRouter(
             <Route path="auth/register" element={<Register />} />
             <Route element={<ProtectedRoute />}>
                 <Route path="library" element={<Library />} />
+                <Route path="account" element={<Account />} />
                 <Route path="chat/:bookID" element={<Chat />} />
             </Route>
 

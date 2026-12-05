@@ -7,13 +7,13 @@ from sqlalchemy.orm import Session
 
 from src.core.constants import settings
 from src.core.database import get_db
+from src.core.oauth_provider import OAuthProvider
 from src.core.oauth_utility import (
     github_oauth,
     google_oauth,
     validate_github_claims,
     validate_google_claims,
 )
-from src.core.oauth_provider import OAuthProvider
 from src.core.session_utility import (
     SESSION_COOKIE_NAME,
     authenticate_user,

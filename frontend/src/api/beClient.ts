@@ -3,6 +3,7 @@ import axios from 'axios';
 const backendAPIInstance = axios.create({
     baseURL: import.meta.env.VITE_BACKEND_URL,
     timeout: 5000,
+    withCredentials: true,
 });
 
 backendAPIInstance.interceptors.request.use((config) => {

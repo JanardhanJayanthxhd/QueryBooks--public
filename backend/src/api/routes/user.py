@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 from src.core.constants import ResponseType
 from src.core.database import get_db
 from src.core.jwt import create_access_token
-from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
+from src.core.session_utility import authenticate_user
 from src.exceptions.base import BaseAppException
 from src.exceptions.user import UserLoginException, UserRegistrationException
 from src.interface.user_service import AbstractUserService
