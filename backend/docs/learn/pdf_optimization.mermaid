@@ -1,0 +1,32 @@
+---
+config:
+  layout: dagre
+---
+flowchart TD
+    U[Client uploads PDF] --> API[Upload API]
+    API --> FS[(Durable file storage)]
+    API --> DB[(PostgreSQL: book and ingestion job)]
+    DB -->|book: PROCESSING; job: QUEUED| API
+    API -->|enqueue job_id| Q[[Job queue]]
+    API -->|202 Accepted: book_id and job_id| U
+
+    Q -->|deliver job_id| W[Ingestion worker]
+    W -->|load job and check status| DB
+    W --> C{Cancellation requested?}
+    C -->|Yes| ACK[Worker stops and acknowledges cancellation]
+    C -->|No| READ[Read PDF from file storage]
+    READ --> PARSE[Parse PDF and create chunks]
+    PARSE --> C2{Cancellation requested?}
+    C2 -->|Yes| ACK
+    C2 -->|No| EMBED[Write embeddings tagged with book_id and user_id]
+    EMBED --> C3{Cancellation requested?}
+    C3 -->|Yes| ACK
+    C3 -->|No| READY[Mark book READY and job COMPLETED]
+
+    D[Client deletes book] --> DAPI[Delete API]
+    DAPI -->|mark book DELETING and job CANCEL_REQUESTED| DB
+    DB -. worker reads updated state .-> W
+    ACK --> CLEAN[Delete book embeddings and cache]
+    READY -->|later delete| CLEAN
+    CLEAN --> DEL[Delete book record]
+    DEL --> GONE[Deletion complete]
