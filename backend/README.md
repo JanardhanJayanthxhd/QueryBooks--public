@@ -58,6 +58,154 @@ Run the backend test suite from this directory:
 uv run pytest
 ```
 
+## Architecture
+
+### Layers
+
+```mermaid
+flowchart TB
+    Client["Frontend (browser)"] -->|"session cookie or Bearer JWT"| App["FastAPI app<br/>CORS, SessionMiddleware, error handler"]
+
+    subgraph Routes["Routers (src/api/routes)"]
+        UserR["user.py<br/>password register, login, me"]
+        AuthR["auth.py<br/>OAuth, link, logout, delete account"]
+        BookR["books.py<br/>upload, list, get, rename, delete"]
+        DataR["data.py<br/>direct PDF upload"]
+        ChatR["chat.py<br/>per-book RAG chat + cache"]
+    end
+
+    App --> Routes
+    Routes --> Guard["session_utility.authenticate_user<br/>cookie session or bearer JWT"]
+    Guard --> JWT["jwt.py"]
+    AuthR --> OAuthU["oauth_provider.py + oauth_utility.py<br/>Authlib"]
+
+    subgraph Services["Services (src/services)"]
+        UserS["UserService"]
+        AuthS["AuthService"]
+        BookS["BookService<br/>access checks, delete"]
+        Ingest["process_book_ingestion<br/>background task"]
+        DataS["DataService<br/>PyMuPDF chunking"]
+        CacheS["RedisChatCacheService"]
+        AIS["BaseAIService<br/>OpenAI or Local"]
+        AIU["ai_utility.py<br/>rewrite, retrieve, answer"]
+    end
+
+    UserR --> UserS
+    AuthR --> AuthS & DataS & CacheS
+    BookR --> BookS
+    BookR -.->|"BackgroundTasks"| Ingest
+    DataR --> DataS
+    ChatR --> BookS & CacheS & AIS
+    Ingest --> DataS
+    BookS --> DataS & CacheS
+    AIS --> AIU
+
+    subgraph Repos["Repositories and factory"]
+        UserRepo["UserRepository"]
+        AuthRepo["AuthRepository"]
+        BookRepo["BookRepository"]
+        DataRepo["DataRepository<br/>PGVector + psycopg"]
+        Factory["Provider factory<br/>OpenAI or Ollama"]
+    end
+
+    UserS --> UserRepo
+    AuthS --> AuthRepo
+    BookS --> BookRepo
+    Ingest --> BookRepo
+    DataS --> DataRepo
+    DataRepo --> Factory
+    AIU --> Factory
+
+    subgraph Infra["Data and external services"]
+        PG[("PostgreSQL<br/>user, book, oauth_identity, user_session")]
+        PGV[("pgvector<br/>langchain_pg_embedding")]
+        Redis[("Redis<br/>chat cache")]
+        LLM["OpenAI API or Ollama"]
+        OAuthExt["Google and GitHub OAuth"]
+    end
+
+    UserRepo & AuthRepo & BookRepo --> PG
+    DataRepo --> PGV
+    CacheS --> Redis
+    Factory --> LLM
+    OAuthU --> OAuthExt
+```
+
+### Upload and ingestion flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant FE as Library page
+    participant API as books.py
+    participant BS as BookService
+    participant DB as PostgreSQL
+    participant BG as Background task
+    participant DS as DataService
+    participant EM as Embedding model
+
+    U->>FE: Choose a PDF
+    FE->>API: POST /books (multipart)
+    API->>API: Check .pdf extension, hash the bytes
+    API->>BS: create_processing_book
+    BS->>DB: Insert book (status processing)
+    alt Same file already in this user's library
+        BS-->>FE: 409 Conflict
+    else New file
+        API-->>FE: 202 Accepted (book_id, status processing)
+        API->>BG: Schedule process_book_ingestion
+        par Background ingestion
+            BG->>DS: add_pdf_as_embedding
+            DS->>DS: Extract text, split into chunks
+            DS->>EM: Embed chunks
+            DS->>DB: Store vectors (user_id, book_id, page)
+            BG->>DB: Set status ready, or failed on error
+        and Frontend polling
+            loop While status is processing
+                FE->>API: GET /books/id
+                API-->>FE: Current status
+            end
+        end
+    end
+```
+
+### Chat flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant FE as Chat page
+    participant API as chat.py
+    participant BS as BookService
+    participant R as Redis
+    participant AI as AI service
+    participant V as pgvector
+    participant L as LLM
+
+    U->>FE: Ask a question
+    FE->>API: POST /chat (query, book_id, recent messages)
+    API->>BS: get_book (ownership check)
+    API->>R: Look up cached answer (only if no history)
+    alt Cache hit
+        R-->>API: Cached answer and sources
+        API-->>FE: Answer, sources, response time
+    else Cache miss
+        API->>AI: chat(query, user_id, book_id, history)
+        opt History present
+            AI->>L: Rewrite follow-up as a standalone question
+        end
+        AI->>V: Similarity search (top K, filter user_id and book_id)
+        V-->>AI: Chunks with page metadata
+        AI->>L: Answer using the retrieved context
+        L-->>AI: Answer text
+        AI-->>API: Answer, token cost, sources
+        opt No history
+            API->>R: Cache payload (TTL 1 day)
+        end
+        API-->>FE: Answer, sources, response time
+    end
+```
+
 ## Folder structure
 
 ```text
@@ -83,7 +231,7 @@ backend/
 │   │   ├── routes/
 │   │   │   ├── __init__.py                                        # Routes package initializer
 │   │   │   ├── auth.py                                            # OAuth login, provider linking, logout, and account deletion routes
-│   │   │   ├── books.py                                           # Book upload, listing, detail, and rename routes
+│   │   │   ├── books.py                                           # Book upload, listing, detail, rename, and delete routes
 │   │   │   ├── chat.py                                            # Document-grounded RAG chat endpoint
 │   │   │   ├── data.py                                            # Direct PDF upload and embedding route
 │   │   │   └── user.py                                            # Password registration, login, and current-user routes
@@ -149,7 +297,7 @@ backend/
 │   ├── services/
 │   │   ├── ai_utility.py                                          # RAG question contextualization and document retrieval helpers
 │   │   ├── auth_service.py                                        # Business logic for OAuth sign-in, linking, and account deletion
-│   │   ├── base_ai_service.py                                     # Base RAG orchestration with Redis cache read/write
+│   │   ├── base_ai_service.py                                     # Base RAG orchestration: rewrite, retrieve, and answer for per-book chat
 │   │   ├── book_service.py                                        # Book upload orchestration, background ingestion, and access checks
 │   │   ├── cache_service.py                                       # Redis chat response caching and key invalidation service
 │   │   ├── data_service.py                                        # PDF chunking, deduplication, and vector store service

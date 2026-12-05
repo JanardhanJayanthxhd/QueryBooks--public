@@ -17,6 +17,35 @@ The backend and frontend have their own setup guides and detailed folder structu
 - [Backend guide and folder structure](backend/README.md)
 - [Frontend guide and folder structure](frontend/README.md)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    User(["User browser"])
+    OAuth["Google and GitHub<br/>OAuth"]
+    LLM["LLM and embeddings<br/>OpenAI API or Ollama on the host"]
+
+    subgraph Compose["Docker Compose"]
+        FE["frontend<br/>React SPA served by Nginx<br/>host :5173 to container :80"]
+        BE["backend<br/>FastAPI + LangChain<br/>:5002"]
+        PG[("db<br/>PostgreSQL 17 + pgvector<br/>users, books, sessions, embeddings")]
+        RD[("redis<br/>chat response cache")]
+    end
+
+    User -->|"load the app (static files)"| FE
+    User -->|"REST calls<br/>session cookie or JWT"| BE
+    User -.->|"sign-in redirects"| OAuth
+    BE <-->|"OIDC / OAuth2"| OAuth
+    BE -->|"SQL and vector search"| PG
+    BE -->|"cache get and set"| RD
+    BE -->|"chat and embeddings"| LLM
+```
+
+For component-level diagrams, see the detailed architecture guides:
+
+- [Backend detailed architecture](backend/README.md#architecture)
+- [Frontend detailed architecture](frontend/README.md#architecture)
+
 ## Technology
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS

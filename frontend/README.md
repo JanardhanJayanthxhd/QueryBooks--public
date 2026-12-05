@@ -46,6 +46,63 @@ npm run lint
 npm run build
 ```
 
+## Architecture
+
+```mermaid
+flowchart TB
+    Browser["Browser<br/>Vite dev server or Nginx"] --> Main["main.tsx<br/>createBrowserRouter"]
+    Main --> Layout["Layout.tsx<br/>providers, Header, Outlet, Footer"]
+
+    subgraph Providers["Context providers (nested in Layout)"]
+        UserCtx["UserContextProvider<br/>user saved in localStorage"]
+        ThemeCtx["ThemeContextProvider<br/>light or dark"]
+        NotifCtx["NotificationProvider<br/>toasts"]
+    end
+    Layout --> Providers
+
+    subgraph Public["Public routes"]
+        Home["Home.tsx<br/>/"]
+        Login["Login.tsx<br/>/auth/login"]
+        Register["Register.tsx<br/>/auth/register"]
+        Unauth["Unauthorized.tsx<br/>any other path"]
+    end
+
+    Layout --> Public
+    Layout --> Guard["ProtectedRoute.tsx<br/>token in localStorage, else check cookie session"]
+    Guard -->|"no session"| Login
+
+    subgraph Protected["Protected routes"]
+        Library["Library.tsx<br/>/library<br/>upload, rename, delete, status polling"]
+        Account["Account.tsx<br/>/account<br/>linked providers, delete account"]
+        Chat["Chat.tsx<br/>/chat/:bookID<br/>history kept in component state"]
+    end
+    Guard -->|"session valid"| Protected
+
+    subgraph Shared["Shared components"]
+        Header["Header.tsx + ThemeToggle.tsx"]
+        OAuthBtn["OAuthButtons.tsx"]
+        UI["PasswordField, GradientBackground,<br/>ScrollToTopButton, Footer"]
+    end
+    Layout --> Header
+    Login & Register --> OAuthBtn & UI
+    Home & Library & Account & Chat --> UI
+
+    subgraph Api["API layer (src/api)"]
+        Client["beClient.ts<br/>Axios, VITE_BACKEND_URL,<br/>cookies + Bearer token"]
+        AuthReq["authRequests.ts"]
+        BookReq["bookRequests.ts"]
+        ChatReq["chatRequests.ts"]
+    end
+
+    Guard & Login & Register & Account & Header --> AuthReq
+    Library & Chat --> BookReq
+    Chat --> ChatReq
+    AuthReq & BookReq & ChatReq --> Client
+
+    Client -->|"REST with credentials"| Backend["QueryBooks FastAPI backend"]
+    OAuthBtn -->|"browser redirect<br/>/auth/provider/login"| Backend
+```
+
 ## Folder structure
 
 ```text
@@ -90,7 +147,7 @@ frontend/
 │   │   ├── Account.tsx                   # Connected OAuth provider management and account deletion page
 │   │   ├── Chat.tsx                      # Interactive RAG Q&A chat page for a selected book
 │   │   ├── Home.tsx                      # Landing page with feature overview and navigation CTAs
-│   │   ├── Library.tsx                   # Personal PDF library upload, listing, and rename page
+│   │   ├── Library.tsx                   # Personal PDF library page: upload, rename, delete, and processing-status polling
 │   │   ├── Login.tsx                     # Password and OAuth login page
 │   │   ├── Register.tsx                  # Password and OAuth registration page
 │   │   └── Unauthorized.tsx              # Fallback page for unmatched or unauthorized routes
