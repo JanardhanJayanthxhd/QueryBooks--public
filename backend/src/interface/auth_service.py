@@ -28,3 +28,7 @@ class AbstractAuthService(ABC):
     @abstractmethod
     def revoke_user_session(self, session_token: str) -> None:
         raise NotImplementedError
+
+    @abstractmethod
+    def delete_user_account(self, user_id: int) -> None:
+        raise NotImplementedError

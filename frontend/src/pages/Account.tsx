@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react/jsx-runtime';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
+    deleteAccount,
     getAuthMethods,
     startOAuthLink,
     type AuthMethods,
@@ -9,7 +10,7 @@ import {
 } from '../api/authRequests';
 import useNotifications from '../hooks/Notifications';
 import useUser from '../hooks/User';
-import { buttonOutline, buttonPrimary } from '../styles';
+import { buttonDanger, buttonOutline, buttonPrimary, textInput } from '../styles';
 import googleIcon from '../../assets/icons/google.png';
 import githubIcon from '../../assets/icons/github.png';
 
@@ -19,12 +20,16 @@ const providers: { id: OAuthProvider; label: string; icon: string }[] = [
 ];
 
 export default function Account(): JSX.Element {
-    const { user } = useUser();
+    const { user, setUser } = useUser();
+    const navigate = useNavigate();
     const { notify } = useNotifications();
     const [connectingProvider, setConnectingProvider] =
         useState<OAuthProvider | null>(null);
     const [authMethods, setAuthMethods] = useState<AuthMethods | null>(null);
     const [methodsError, setMethodsError] = useState<string | null>(null);
+    const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+    const [deleteConfirmation, setDeleteConfirmation] = useState('');
+    const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
     useEffect(() => {
         let isCurrent = true;
@@ -52,6 +57,21 @@ export default function Account(): JSX.Element {
         }
 
         window.location.assign(result.authorizationUrl);
+    }
+
+    async function deleteCurrentAccount() {
+        setIsDeletingAccount(true);
+        const result = await deleteAccount();
+        if (!result.success) {
+            notify(result.error ?? 'Could not delete the account.');
+            setIsDeletingAccount(false);
+            return;
+        }
+
+        localStorage.removeItem('access_token');
+        setUser(null);
+        notify('Your account and associated data have been deleted.', 'success');
+        navigate('/', { replace: true });
     }
 
     return (
@@ -140,12 +160,78 @@ export default function Account(): JSX.Element {
                 identity is already linked to another QueryBooks account, the
                 request will be rejected.
             </p>
-            <Link
-                to="/library"
-                className={`${buttonPrimary} mt-6`}
-            >
-                Return to library
-            </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+                <Link to="/library" className={buttonPrimary}>
+                    Return to library
+                </Link>
+                <button
+                    type="button"
+                    className={buttonDanger}
+                    onClick={() => setShowDeleteConfirmation(true)}
+                >
+                    Delete account
+                </button>
+            </div>
+            {showDeleteConfirmation && (
+                <section
+                    className="mt-5 max-w-xl rounded-2xl border border-app-danger bg-app-surface p-5"
+                    aria-labelledby="delete-account-heading"
+                >
+                    <h2
+                        id="delete-account-heading"
+                        className="m-0 font-heading text-xl font-semibold text-app-text"
+                    >
+                        Permanently delete your account?
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-app-muted">
+                        This permanently removes your account, books, embeddings,
+                        cached chat data, linked providers, and sessions. This
+                        cannot be undone. Type DELETE to confirm.
+                    </p>
+                    <label
+                        className="mt-3 mb-2 block text-sm font-semibold text-app-text"
+                        htmlFor="delete-account-confirmation"
+                    >
+                        Confirmation
+                    </label>
+                    <input
+                        id="delete-account-confirmation"
+                        className={textInput}
+                        autoComplete="off"
+                        value={deleteConfirmation}
+                        onChange={(event) =>
+                            setDeleteConfirmation(event.target.value)
+                        }
+                        disabled={isDeletingAccount}
+                    />
+                    <div className="mt-4 flex flex-wrap gap-3">
+                        <button
+                            type="button"
+                            className={buttonDanger}
+                            disabled={
+                                deleteConfirmation.trim() !== 'DELETE' ||
+                                isDeletingAccount
+                            }
+                            onClick={() => void deleteCurrentAccount()}
+                        >
+                            {isDeletingAccount
+                                ? 'Deleting account…'
+                                : 'Delete everything'}
+                        </button>
+                        <button
+                            type="button"
+                            className={buttonOutline}
+                            disabled={isDeletingAccount}
+                            onClick={() => {
+                                setShowDeleteConfirmation(false);
+                                setDeleteConfirmation('');
+                            }}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </section>
+            )}
         </main>
     );
 }

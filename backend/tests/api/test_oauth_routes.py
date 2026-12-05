@@ -31,6 +31,121 @@ def test_cookie_session_authenticates_current_user(client, test_db_session, test
     assert response.json()["message"]["email"] == test_user.email
 
 
+@pytest.mark.parametrize("delete_path", ["/auth/account", "/user/account"])
+def test_delete_account_cleans_user_data_and_external_stores(
+    client, test_db_session, test_user, delete_path
+):
+    from unittest.mock import MagicMock
+
+    from src.api.main import app
+    from src.api.routes.auth import (
+        get_account_cache_service,
+        get_account_data_service,
+    )
+    from src.core.constants import settings
+    from src.models.auth import OAuthIdentity, UserSession
+    from src.models.book import Book, BookUploadStatus
+    from src.models.user import User
+
+    user_id = test_user.id
+    _session_cookie(client, test_db_session, test_user)
+    test_db_session.add(
+        Book(
+            user_id=user_id,
+            title="Book",
+            original_filename="book.pdf",
+            file_hash="book-hash",
+            status=BookUploadStatus.READY,
+        )
+    )
+    test_db_session.add(
+        OAuthIdentity(
+            user_id=user_id,
+            provider="google",
+            provider_subject="google-account-id",
+        )
+    )
+    test_db_session.commit()
+    data_service = MagicMock()
+    cache_service = MagicMock()
+    app.dependency_overrides[get_account_data_service] = lambda: data_service
+    app.dependency_overrides[get_account_cache_service] = lambda: cache_service
+
+    response = client.delete(
+        delete_path, headers={"Origin": settings.FE_URL.rstrip("/")}
+    )
+
+    assert response.status_code == 204
+    data_service.delete_user_embeddings.assert_called_once_with(user_id=user_id)
+    cache_service.delete_user_cache.assert_called_once_with(user_id=user_id)
+    assert test_db_session.query(User).filter_by(id=user_id).count() == 0
+    assert test_db_session.query(Book).filter_by(user_id=user_id).count() == 0
+    assert test_db_session.query(OAuthIdentity).filter_by(user_id=user_id).count() == 0
+    assert test_db_session.query(UserSession).filter_by(user_id=user_id).count() == 0
+
+
+def test_delete_account_rejects_untrusted_origin(client, test_db_session, test_user):
+    from unittest.mock import MagicMock
+
+    from src.api.main import app
+    from src.api.routes.auth import (
+        get_account_cache_service,
+        get_account_data_service,
+    )
+    from src.models.user import User
+
+    _session_cookie(client, test_db_session, test_user)
+    data_service = MagicMock()
+    cache_service = MagicMock()
+    app.dependency_overrides[get_account_data_service] = lambda: data_service
+    app.dependency_overrides[get_account_cache_service] = lambda: cache_service
+
+    response = client.delete(
+        "/auth/account",
+        headers={"Origin": "https://attacker.example"},
+    )
+
+    assert response.status_code == 403
+    data_service.delete_user_embeddings.assert_not_called()
+    cache_service.delete_user_cache.assert_not_called()
+    assert test_db_session.query(User).filter_by(id=test_user.id).count() == 1
+
+
+def test_delete_account_does_not_remove_user_if_external_cleanup_fails(
+    client, test_db_session, test_user
+):
+    from unittest.mock import MagicMock
+
+    import psycopg
+
+    from src.api.main import app
+    from src.api.routes.auth import (
+        get_account_cache_service,
+        get_account_data_service,
+    )
+    from src.core.constants import settings
+    from src.models.user import User
+
+    _session_cookie(client, test_db_session, test_user)
+    data_service = MagicMock()
+    data_service.delete_user_embeddings.side_effect = psycopg.OperationalError(
+        "vector store unavailable"
+    )
+    cache_service = MagicMock()
+    app.dependency_overrides[get_account_data_service] = lambda: data_service
+    app.dependency_overrides[get_account_cache_service] = lambda: cache_service
+
+    response = client.delete(
+        "/auth/account",
+        headers={"Origin": settings.FE_URL.rstrip("/")},
+    )
+
+    assert response.status_code == 503
+    data_service.delete_user_embeddings.assert_called_once_with(user_id=test_user.id)
+    cache_service.delete_user_cache.assert_called_once_with(user_id=test_user.id)
+    assert test_db_session.query(User).filter_by(id=test_user.id).count() == 1
+
+
 def test_auth_identities_reports_linked_provider(client, test_db_session, test_user):
     from src.models.auth import OAuthIdentity
 

@@ -1,12 +1,16 @@
 import inspect
 
+import psycopg
+import redis
 from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.core.constants import settings
 from src.core.database import get_db
+from src.core.log import get_logger
 from src.core.oauth_provider import OAuthProvider
 from src.core.oauth_utility import (
     github_oauth,
@@ -22,17 +26,30 @@ from src.core.session_utility import (
     set_session_cookie,
 )
 from src.interface.auth_service import AbstractAuthService
+from src.interface.data_service import AbstractDataService
 from src.models.user import User
 from src.repository.auth_repo import AuthRepository
+from src.repository.data_repo import DataRepository
+from src.services.cache_service import RedisChatCacheService
+from src.services.data_service import DataService
 from src.services.auth_service import AuthService
 
 auth = APIRouter()
+logger = get_logger(__name__)
 
 
 def get_auth_service(
     db: Session = Depends(get_db),
 ) -> AbstractAuthService:
     return AuthService(repo=AuthRepository(session=db))
+
+
+def get_account_data_service() -> AbstractDataService:
+    return DataService(repo=DataRepository())
+
+
+def get_account_cache_service() -> RedisChatCacheService:
+    return RedisChatCacheService()
 
 
 @auth.get("/auth/identities")
@@ -47,6 +64,45 @@ def get_auth_identities(
             for provider in auth_service.get_linked_oauth_providers(current_user.id)
         ],
     }
+
+
+@auth.delete(
+    "/user/account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    name="delete_user_account",
+)
+@auth.delete("/auth/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    request: Request,
+    current_user: User = Depends(authenticate_user),
+    auth_service: AbstractAuthService = Depends(get_auth_service),
+    data_service: AbstractDataService = Depends(get_account_data_service),
+    cache_service: RedisChatCacheService = Depends(get_account_cache_service),
+):
+    """Delete the authenticated user's account and all associated data."""
+    require_trusted_origin(request)
+    try:
+        cache_service.delete_user_cache(user_id=current_user.id)
+        data_service.delete_user_embeddings(user_id=current_user.id)
+        auth_service.delete_user_account(user_id=current_user.id)
+    except (
+        psycopg.Error,
+        redis.exceptions.RedisError,
+        SQLAlchemyError,
+        ConnectionError,
+    ) as error:
+        logger.exception("Failed to delete account for user_id=%s", current_user.id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Could not delete all account data. The account may still exist; "
+                "please retry or contact support."
+            ),
+        ) from error
+
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_session_cookie(response)
+    return response
 
 
 async def begin_oauth(

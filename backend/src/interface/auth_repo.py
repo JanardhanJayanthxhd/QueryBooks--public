@@ -57,5 +57,9 @@ class AbstractAuthRepo(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def delete_user_account(self, user_id: int) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
     def rollback(self) -> None:
         raise NotImplementedError

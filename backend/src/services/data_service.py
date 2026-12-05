@@ -22,7 +22,9 @@ class DataService(AbstractDataService):
         """
         file_hash = hash_bytes(data=content)
         # For book-scoped ingestion, dedupe is handled at Book row level.
-        if book_id is None and self.repo.check_existing_hash(hash=file_hash, user_id=user_id):
+        if book_id is None and self.repo.check_existing_hash(
+            hash=file_hash, user_id=user_id
+        ):
             return f"File - {filename} - already exists", 0, 0
 
         documents, page_count = get_documents_from_file_content(
@@ -40,3 +42,6 @@ class DataService(AbstractDataService):
 
     def delete_book_embeddings(self, book_id: int, user_id: int) -> None:
         self.repo.delete_documents_by_book_id(book_id=book_id, user_id=user_id)
+
+    def delete_user_embeddings(self, user_id: int) -> None:
+        self.repo.delete_documents_by_user_id(user_id=user_id)

@@ -125,3 +125,18 @@ class RedisChatCacheService:
             logger.exception(
                 "Redis cache delete failed for user_id=%s book_id=%s", user_id, book_id
             )
+
+    def delete_user_cache(self, *, user_id: int) -> None:
+        """Delete all Redis keys owned by a user, raising if cleanup fails."""
+        client = self._get_client()
+        if client is None:
+            raise ConnectionError("Redis cache client is unavailable")
+
+        try:
+            client.ping()
+            keys = list(client.scan_iter(match=f"rag:{user_id}:*", count=500))
+            for start in range(0, len(keys), 500):
+                client.delete(*keys[start : start + 500])
+        except Exception:
+            logger.exception("Redis cache delete failed for user_id=%s", user_id)
+            raise

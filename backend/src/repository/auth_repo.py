@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from src.core.oauth_provider import OAuthProvider
 from src.interface.auth_repo import AbstractAuthRepo
 from src.models.auth import OAuthIdentity, UserSession
+from src.models.book import Book
 from src.models.user import User
 
 
@@ -93,6 +94,19 @@ class AuthRepository(AbstractAuthRepo):
         self.session.query(UserSession).filter_by(token_hash=token_hash).delete(
             synchronize_session=False
         )
+        self.session.commit()
+
+    def delete_user_account(self, user_id: int) -> None:
+        self.session.query(Book).filter_by(user_id=user_id).delete(
+            synchronize_session=False
+        )
+        self.session.query(OAuthIdentity).filter_by(user_id=user_id).delete(
+            synchronize_session=False
+        )
+        self.session.query(UserSession).filter_by(user_id=user_id).delete(
+            synchronize_session=False
+        )
+        self.session.query(User).filter_by(id=user_id).delete(synchronize_session=False)
         self.session.commit()
 
     def rollback(self) -> None:

@@ -119,6 +119,23 @@ export async function logoutUser(): Promise<{
     }
 }
 
+export async function deleteAccount(): Promise<{
+    success: boolean;
+    error?: string;
+}> {
+    try {
+        await backendAPIInstance.delete('/auth/account');
+        return { success: true };
+    } catch (error: unknown) {
+        const responseDetail = axios.isAxiosError<{ detail?: string }>(error)
+            ? error.response?.data?.detail
+            : undefined;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        return { success: false, error: responseDetail ?? message };
+    }
+}
+
 export type OAuthLinkResult =
     | { success: true; authorizationUrl: string }
     | { success: false; error: string };

@@ -26,7 +26,9 @@ class DataRepository(AbstractDataRepo):
         """
         self.chunk_size: int = chunk_size
         self.chunk_overlap: int = chunk_overlap
-        self.__connection: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
+        self.__connection: str = (
+            f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
+        )
 
     @property
     def vector_store(self):
@@ -86,4 +88,25 @@ class DataRepository(AbstractDataRepo):
                 conn.commit()
         except Exception:
             logger.exception("Error while deleting book embeddings")
+            raise
+
+    def delete_documents_by_user_id(self, user_id: int) -> None:
+        """Delete all vector chunks associated with a user."""
+        pg_connection = self.__connection.replace(
+            "postgresql+psycopg://", "postgresql://"
+        )
+        try:
+            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    DELETE FROM langchain_pg_embedding
+                    WHERE cmetadata @> %s::jsonb
+                    """,
+                    (f'{{"user_id": {user_id}}}',),
+                )
+                conn.commit()
+        except Exception:
+            logger.exception(
+                "Error while deleting user embeddings for user_id=%s", user_id
+            )
             raise

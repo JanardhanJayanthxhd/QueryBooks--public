@@ -22,3 +22,7 @@ class AbstractDataRepo(ABC):
     @abstractmethod
     def delete_documents_by_book_id(self, book_id: int, user_id: int) -> None:
         """Delete all vector chunks associated with a book for a user."""
+
+    @abstractmethod
+    def delete_documents_by_user_id(self, user_id: int) -> None:
+        """Delete all vector chunks associated with a user."""

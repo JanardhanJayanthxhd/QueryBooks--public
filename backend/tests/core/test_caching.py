@@ -1,6 +1,7 @@
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi import status
 
 from src.services.cache_service import (
@@ -112,6 +113,35 @@ class TestRedisChatCacheService:
         svc._client = client
 
         svc.delete_book_cache(user_id=1, book_id=2)
+
+    def test_delete_user_cache_removes_all_user_keys(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.scan_iter.return_value = [
+            "rag:7:1:keys",
+            "rag:7:1:m:abc",
+            "rag:7:2:keys",
+        ]
+        svc._client = client
+
+        svc.delete_user_cache(user_id=7)
+
+        client.ping.assert_called_once()
+        client.scan_iter.assert_called_once_with(match="rag:7:*", count=500)
+        client.delete.assert_called_once_with(
+            "rag:7:1:keys",
+            "rag:7:1:m:abc",
+            "rag:7:2:keys",
+        )
+
+    def test_delete_user_cache_raises_when_redis_unavailable(self):
+        svc = RedisChatCacheService()
+        client = MagicMock()
+        client.ping.side_effect = Exception("redis down")
+        svc._client = client
+
+        with pytest.raises(Exception, match="redis down"):
+            svc.delete_user_cache(user_id=7)
 
 
 class TestChatCacheIntegration:
@@ -236,4 +266,3 @@ class TestChatCacheIntegration:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["message"]["answer"] == "Answer"
-

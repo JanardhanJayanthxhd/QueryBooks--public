@@ -13,3 +13,7 @@ class AbstractDataService(ABC):
     @abstractmethod
     def delete_book_embeddings(self, book_id: int, user_id: int) -> None:
         """Delete vector chunks for a book."""
+
+    @abstractmethod
+    def delete_user_embeddings(self, user_id: int) -> None:
+        """Delete all vector chunks associated with a user."""

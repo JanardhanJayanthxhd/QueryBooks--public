@@ -118,6 +118,14 @@ class AuthService(AbstractAuthService):
     def revoke_user_session(self, session_token: str) -> None:
         self.repo.delete_user_session(token_hash=hash_str(session_token))
 
+    def delete_user_account(self, user_id: int) -> None:
+        if not self.repo.find_user_by_id(user_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="QueryBooks account not found",
+            )
+        self.repo.delete_user_account(user_id)
+
     def _unique_user_name(
         self,
         preferred_name: str,
