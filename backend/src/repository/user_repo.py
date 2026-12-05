@@ -54,7 +54,7 @@ class UserRepository(AbstractUserRepo):
                 message=f"Unable to find user with {user.email} id"
             )
 
-        if not verify_password(
+        if not db_user.password_hash or not verify_password(
             plain_password=user.password, hashed_password=db_user.password_hash
         ):
             log_then_raise_unauthorized_error(message="Invalid email or password")

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from src.core.constants import ResponseType
 from src.core.database import get_db
-from src.core.jwt_utility import authenticate_user_from_token
+from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
 from src.core.utility import hash_bytes
 from src.interface.book_service import AbstractBookService
@@ -53,7 +53,7 @@ def book_to_dict(book: Book) -> dict:
 async def upload_book(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -95,7 +95,7 @@ async def upload_book(
 
 @books.get("/books", response_model=APIResponse)
 def list_books(
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
     books_list = book_service.list_books(user_id=current_user.id)
@@ -108,7 +108,7 @@ def list_books(
 @books.get("/books/{book_id}", response_model=APIResponse)
 def get_book(
     book_id: int,
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
     book = book_service.get_book(book_id=book_id, user_id=current_user.id)
@@ -121,7 +121,7 @@ def get_book(
 def rename_book(
     book_id: int,
     payload: BookRenameRequest,
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
     book = book_service.rename_book(
@@ -135,7 +135,7 @@ def rename_book(
 @books.delete("/books/{book_id}", response_model=APIResponse)
 def delete_book(
     book_id: int,
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
     book_service.delete_book(book_id=book_id, user_id=current_user.id)

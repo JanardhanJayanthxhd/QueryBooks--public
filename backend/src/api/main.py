@@ -2,8 +2,9 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.sessions import SessionMiddleware
 
-from src.api.routes import books, chat, data, user
+from src.api.routes import auth, books, chat, data, user
 from src.core.config import lifespan
 from src.core.constants import settings
 from src.core.log import get_logger, setup_logging
@@ -12,6 +13,7 @@ from src.exceptions.base import BaseAppException
 setup_logging()
 logger = get_logger(__name__)
 app = FastAPI(lifespan=lifespan)
+app.include_router(auth.auth)
 app.include_router(user.user)
 app.include_router(data.data)
 app.include_router(books.books)
@@ -20,6 +22,15 @@ app.include_router(chat.chat)
 origins = [
     settings.FE_URL,
 ]
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.OAUTH_STATE_SECRET_KEY,
+    session_cookie="querybooks_oauth_state",
+    max_age=600,
+    same_site="lax",
+    https_only=settings.SESSION_COOKIE_SECURE,
+)
 
 app.add_middleware(
     CORSMiddleware,

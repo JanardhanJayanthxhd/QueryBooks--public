@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from src.core.constants import ResponseType
-from src.core.jwt_utility import authenticate_user_from_token
+from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
 from src.exceptions.data import PDFUploadException
 from src.interface.data_service import AbstractDataService
@@ -27,7 +27,7 @@ def get_data_service() -> AbstractDataService:
 @data.post("/data/upload_pdf", response_model=APIResponse)
 async def upload_pdf_to_db(
     file: UploadFile = File(...),
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     data_service: AbstractUserService = Depends(get_data_service),
 ):
     """Uploads a PDF file and stores its content as embeddings in the vector database.
@@ -37,7 +37,7 @@ async def upload_pdf_to_db(
 
     Args:
         file (UploadFile): The uploaded fastApi multi-part file, restricted to PDFs.
-        current_user (User, optional): Standardized injected payload describing User auth. Defaults to Depends(authenticate_user_from_token).
+        current_user (User, optional): The authenticated user resolved from a bearer token or session cookie.
         data_service (AbstractUserService, optional): Database orchestrator for chunking actions. Defaults to Depends(get_data_service).
 
     Returns:

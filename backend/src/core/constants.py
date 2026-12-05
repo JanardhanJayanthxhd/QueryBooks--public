@@ -42,6 +42,17 @@ class Settings(BaseSettings, metaclass=Singleton):
     POSTGRESQL_HOST: str = Field(alias="POSTGRESQL_HOST")
     JWT_SECRET_KEY: str = Field(default="the-secret-key", alias="JWT_SECRET_KEY")
     FE_URL: str = Field(alias="FE_URL")
+    GOOGLE_CLIENT_ID: str = Field(min_length=1, alias="GOOGLE_CLIENT_ID")
+    GOOGLE_CLIENT_SECRET: str = Field(min_length=1, alias="GOOGLE_CLIENT_SECRET")
+    GOOGLE_REDIRECT_URI: str = Field(min_length=1, alias="GOOGLE_REDIRECT_URI")
+    OAUTH_STATE_SECRET_KEY: str = Field(min_length=1, alias="OAUTH_STATE_SECRET_KEY")
+    SESSION_COOKIE_SECURE: bool = Field(default=True, alias="SESSION_COOKIE_SECURE")
+    SESSION_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = Field(
+        default="lax", alias="SESSION_COOKIE_SAMESITE"
+    )
+    SESSION_LIFETIME_SECONDS: int = Field(
+        default=604800, gt=0, alias="SESSION_LIFETIME_SECONDS"
+    )
 
     LLM_PROVIDER: Literal["openai", "ollama"] = Field(
         default="openai", alias="LLM_PROVIDER"
@@ -56,13 +67,9 @@ class Settings(BaseSettings, metaclass=Singleton):
     )
 
     # ollama
-    OLLAMA_MODEL: str | None = Field(default="mistral:7b", alias="OLLAMA_MODEL")
-    OLLAMA_EMBEDDING_MODEL: str | None = Field(
-        default="nomic-embed-text:latest", alias="OLLAMA_EMBEDDING_MODEL"
-    )
-    OLLAMA_BASE_URL: str | None = Field(
-        default="http://localhost:11434", alias="OLLAMA_BASE_URL"
-    )
+    OLLAMA_MODEL: str = Field(alias="OLLAMA_MODEL")
+    OLLAMA_EMBEDDING_MODEL: str = Field(alias="OLLAMA_EMBEDDING_MODEL")
+    OLLAMA_BASE_URL: str = Field(alias="OLLAMA_BASE_URL")
 
     # redis cache (Redis-only caching; failures must not break chat)
     REDIS_HOST: str = Field(alias="REDIS_HOST")
@@ -74,6 +81,9 @@ class Settings(BaseSettings, metaclass=Singleton):
 
     @model_validator(mode="after")
     def check_required_attributes(self) -> Self:
+        if self.SESSION_COOKIE_SAMESITE == "none" and not self.SESSION_COOKIE_SECURE:
+            raise ValueError("SESSION_COOKIE_SAMESITE=none requires secure cookies")
+
         if self.LLM_PROVIDER == "openai":
             missing = [
                 k

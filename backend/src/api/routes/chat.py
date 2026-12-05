@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from src.core.constants import ResponseType, settings
 from src.core.database import get_db
-from src.core.jwt_utility import authenticate_user_from_token
+from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
 from src.core.utility import get_elapsed_time_till_now_in_ms
 from src.exceptions.base import BaseAppException
@@ -36,7 +36,7 @@ def get_book_service(db: Session = Depends(get_db)) -> AbstractBookService:
 @chat.post("/chat", response_model=APIResponse)
 async def search_from_db(
     request: ChatRequest,
-    current_user: User = Depends(authenticate_user_from_token),
+    current_user: User = Depends(authenticate_user),
     ai_service: AbstractAIService = Depends(get_ai_service),
     book_service: AbstractBookService = Depends(get_book_service),
 ):

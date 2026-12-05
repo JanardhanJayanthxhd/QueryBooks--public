@@ -15,7 +15,8 @@ class User(Base):
         id (int): Unique identifier and primary key for the user.
         name (str): The user's full name or username; must be unique.
         email (str): The user's email address; used for login and must be unique.
-        password_hash (str): The securely hashed version of the user's password.
+        password_hash (str | None): The securely hashed password, or None for
+            accounts authenticated exclusively through an external provider.
     """
 
     __tablename__ = "user"
@@ -23,4 +24,4 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
