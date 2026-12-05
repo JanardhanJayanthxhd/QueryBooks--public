@@ -29,6 +29,9 @@ class AuthRepository(AbstractAuthRepo):
             .first()
         )
 
+    def find_oauth_identities_for_user(self, user_id: int) -> list[OAuthIdentity]:
+        return self.session.query(OAuthIdentity).filter_by(user_id=user_id).all()
+
     def find_user_by_id(self, user_id: int) -> User | None:
         return self.session.query(User).filter_by(id=user_id).first()
 

@@ -19,6 +19,10 @@ class AbstractAuthRepo(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def find_oauth_identities_for_user(self, user_id: int) -> list[OAuthIdentity]:
+        raise NotImplementedError
+
+    @abstractmethod
     def find_user_by_id(self, user_id: int) -> User | None:
         raise NotImplementedError
 

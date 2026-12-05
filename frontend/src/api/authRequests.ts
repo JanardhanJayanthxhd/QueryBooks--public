@@ -35,6 +35,49 @@ export type AuthResult =
 
 export type OAuthProvider = 'google' | 'github';
 
+export type AuthMethods = {
+    linkedProviders: OAuthProvider[];
+};
+
+export type AuthMethodsResult =
+    | { success: true; methods: AuthMethods }
+    | { success: false; error: string };
+
+export async function getAuthMethods(): Promise<AuthMethodsResult> {
+    try {
+        const { data } = await backendAPIInstance.get<{
+            linked_providers: unknown;
+        }>('/auth/identities');
+        const providers = data.linked_providers;
+        if (
+            !Array.isArray(providers) ||
+            !providers.every(
+                (provider): provider is OAuthProvider =>
+                    provider === 'google' || provider === 'github',
+            )
+        ) {
+            return {
+                success: false,
+                error: 'The server returned invalid account sign-in methods.',
+            };
+        }
+
+        return {
+            success: true,
+            methods: {
+                linkedProviders: providers,
+            },
+        };
+    } catch (error: unknown) {
+        const responseDetail = axios.isAxiosError<{ detail?: string }>(error)
+            ? error.response?.data?.detail
+            : undefined;
+        const message =
+            error instanceof Error ? error.message : UNKNOWN_ERROR_MESSAGE;
+        return { success: false, error: responseDetail ?? message };
+    }
+}
+
 export async function getCurrentUser(): Promise<AuthResult> {
     try {
         const { data } =

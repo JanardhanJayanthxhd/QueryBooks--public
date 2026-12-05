@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react/jsx-runtime';
 import { Link } from 'react-router';
-import { startOAuthLink, type OAuthProvider } from '../api/authRequests';
+import {
+    getAuthMethods,
+    startOAuthLink,
+    type AuthMethods,
+    type OAuthProvider,
+} from '../api/authRequests';
 import useNotifications from '../hooks/Notifications';
 import useUser from '../hooks/User';
 import { buttonOutline, buttonPrimary } from '../styles';
@@ -18,6 +23,24 @@ export default function Account(): JSX.Element {
     const { notify } = useNotifications();
     const [connectingProvider, setConnectingProvider] =
         useState<OAuthProvider | null>(null);
+    const [authMethods, setAuthMethods] = useState<AuthMethods | null>(null);
+    const [methodsError, setMethodsError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let isCurrent = true;
+        void getAuthMethods().then((result) => {
+            if (!isCurrent) return;
+            if (result.success) {
+                setAuthMethods(result.methods);
+            } else {
+                setMethodsError(result.error);
+            }
+        });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
 
     async function connectProvider(provider: OAuthProvider) {
         setConnectingProvider(provider);
@@ -47,36 +70,67 @@ export default function Account(): JSX.Element {
 
             <section className="mt-8 rounded-2xl border border-app-border bg-app-surface p-5 sm:p-7">
                 <h2 className="m-0 font-heading text-xl font-semibold text-app-text">
-                    Connected accounts
+                    Sign-in methods
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-app-muted">
-                    Connect Google or GitHub to this QueryBooks account. You
-                    will be redirected to the provider to authorize the
-                    connection.
+                    Manage the ways you can sign in to this QueryBooks account.
                 </p>
-                <div className="mt-5 grid gap-3 sm:max-w-sm">
-                    {providers.map(({ id, label, icon }) => (
-                        <button
-                            key={id}
-                            type="button"
-                            className={`${buttonOutline} w-full`}
-                            disabled={connectingProvider !== null}
-                            onClick={() => void connectProvider(id)}
-                        >
-                            <img
-                                className="size-5 object-contain"
-                                src={icon}
-                                alt=""
-                            />
-                            {connectingProvider === id
-                                ? `Connecting ${label}…`
-                                : `Connect ${label}`}
-                        </button>
-                    ))}
-                </div>
+                {methodsError ? (
+                    <p className="mt-5 text-sm text-app-danger" role="alert">
+                        Could not load sign-in methods: {methodsError}
+                    </p>
+                ) : authMethods ? (
+                    <div className="mt-5 grid gap-3 sm:max-w-sm">
+                        {providers.map(({ id, label, icon }) => {
+                            const isConnected =
+                                authMethods.linkedProviders.includes(id);
+
+                            return (
+                                <div
+                                    key={id}
+                                    className="flex items-center justify-between gap-4 rounded-xl border border-app-border p-3"
+                                >
+                                    <span className="inline-flex items-center gap-3 font-semibold text-app-text">
+                                        <img
+                                            className="size-5 object-contain"
+                                            src={icon}
+                                            alt=""
+                                        />
+                                        {label}
+                                    </span>
+                                    {isConnected ? (
+                                        <span className="text-sm font-semibold text-app-success">
+                                            Connected
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className={buttonOutline}
+                                            disabled={
+                                                connectingProvider !== null
+                                            }
+                                            onClick={() =>
+                                                void connectProvider(id)
+                                            }
+                                        >
+                                            {connectingProvider === id
+                                                ? 'Connecting…'
+                                                : 'Connect'}
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <p className="mt-5 text-sm text-app-muted" role="status">
+                        Loading sign-in methods…
+                    </p>
+                )}
                 {connectingProvider && (
                     <p className="mt-3 text-sm text-app-muted" role="status">
-                        Continue in the provider window to finish linking.
+                        Complete authorization with the provider to finish
+                        linking.
                     </p>
                 )}
             </section>

@@ -18,6 +18,10 @@ class AbstractAuthService(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def get_linked_oauth_providers(self, user_id: int) -> list[OAuthProvider]:
+        raise NotImplementedError
+
+    @abstractmethod
     def create_user_session(self, user_id: int) -> tuple[str, int]:
         raise NotImplementedError
 

@@ -35,6 +35,20 @@ def get_auth_service(
     return AuthService(repo=AuthRepository(session=db))
 
 
+@auth.get("/auth/identities")
+def get_auth_identities(
+    current_user: User = Depends(authenticate_user),
+    auth_service: AbstractAuthService = Depends(get_auth_service),
+) -> dict[str, list[str]]:
+    """Return sign-in methods linked to the authenticated QueryBooks account."""
+    return {
+        "linked_providers": [
+            provider.value
+            for provider in auth_service.get_linked_oauth_providers(current_user.id)
+        ],
+    }
+
+
 async def begin_oauth(
     request: Request,
     oauth_client,

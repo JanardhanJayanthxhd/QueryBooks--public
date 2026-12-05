@@ -99,6 +99,10 @@ class AuthService(AbstractAuthService):
                 detail=f"This {provider.value.title()} account could not be linked",
             ) from error
 
+    def get_linked_oauth_providers(self, user_id: int) -> list[OAuthProvider]:
+        identities = self.repo.find_oauth_identities_for_user(user_id)
+        return [OAuthProvider(identity.provider) for identity in identities]
+
     def create_user_session(self, user_id: int) -> tuple[str, int]:
         token = secrets.token_urlsafe(32)
         now = int(time.time())

@@ -31,6 +31,53 @@ def test_cookie_session_authenticates_current_user(client, test_db_session, test
     assert response.json()["message"]["email"] == test_user.email
 
 
+def test_auth_identities_reports_linked_provider(client, test_db_session, test_user):
+    from src.models.auth import OAuthIdentity
+
+    _session_cookie(client, test_db_session, test_user)
+    test_db_session.add(
+        OAuthIdentity(
+            user_id=test_user.id,
+            provider="google",
+            provider_subject="google-account-id",
+        )
+    )
+    test_db_session.commit()
+
+    response = client.get("/auth/identities")
+
+    assert response.status_code == 200
+    assert response.json() == {"linked_providers": ["google"]}
+
+
+def test_auth_identities_reports_oauth_only_user(client, test_db_session):
+    from src.models.auth import OAuthIdentity
+    from src.models.user import User
+
+    user = User(
+        name="OAuth-only user",
+        email="oauth-only@example.com",
+        password_hash=None,
+    )
+    test_db_session.add(user)
+    test_db_session.commit()
+    test_db_session.refresh(user)
+    _session_cookie(client, test_db_session, user)
+    test_db_session.add(
+        OAuthIdentity(
+            user_id=user.id,
+            provider="github",
+            provider_subject="github-account-id",
+        )
+    )
+    test_db_session.commit()
+
+    response = client.get("/auth/identities")
+
+    assert response.status_code == 200
+    assert response.json() == {"linked_providers": ["github"]}
+
+
 def test_expired_cookie_session_is_rejected(client, test_db_session, test_user):
     from src.core.session_utility import SESSION_COOKIE_NAME
     from src.core.utility import hash_str
