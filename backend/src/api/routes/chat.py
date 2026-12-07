@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from src.core.constants import ResponseType, settings
 from src.core.database import get_db
-from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
+from src.core.session_utility import authenticate_user
 from src.core.utility import get_elapsed_time_till_now_in_ms
 from src.exceptions.base import BaseAppException
 from src.exceptions.chat import ChatQueryException

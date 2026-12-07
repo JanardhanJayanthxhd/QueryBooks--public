@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from src.core.constants import ResponseType
-from src.core.session_utility import authenticate_user
 from src.core.log import get_logger
+from src.core.session_utility import authenticate_user
 from src.exceptions.data import PDFUploadException
 from src.interface.data_service import AbstractDataService
 from src.interface.user_service import AbstractUserService

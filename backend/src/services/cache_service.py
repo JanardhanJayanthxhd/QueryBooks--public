@@ -5,7 +5,7 @@ from typing import Any
 
 import redis
 
-from src.core.constants import settings
+from src.core.constants import redis_client
 from src.core.log import get_logger
 
 logger = get_logger(__name__)
@@ -38,24 +38,9 @@ class RedisChatCacheService:
     """
 
     def __init__(self) -> None:
-        self._client: redis.Redis | None = None
+        self._client: redis.Redis = redis_client
 
-    def _get_client(self) -> redis.Redis | None:
-        if self._client is not None:
-            return self._client
-        try:
-            self._client = redis.Redis(
-                host=settings.REDIS_HOST,
-                port=settings.REDIS_PORT,
-                db=settings.REDIS_DB,
-                password=settings.REDIS_PASSWORD or None,
-                decode_responses=True,
-                socket_connect_timeout=0.5,
-                socket_timeout=0.5,
-            )
-        except Exception:
-            logger.exception("Failed to initialize Redis cache client")
-            self._client = None
+    def _get_client(self) -> redis.Redis:
         return self._client
 
     def get_chat_response(
@@ -64,8 +49,6 @@ class RedisChatCacheService:
         """Return cached full chat payload for a first-question cache hit, else None."""
         try:
             client = self._get_client()
-            if client is None:
-                return None
             key = build_chat_cache_key(user_id, book_id, model, question)
             cached = client.get(key)
             if not cached:
@@ -93,8 +76,6 @@ class RedisChatCacheService:
         """Cache full chat payload with TTL and track key for book-level deletion."""
         try:
             client = self._get_client()
-            if client is None:
-                return
             key = build_chat_cache_key(user_id, book_id, model, question)
             set_key = build_book_cache_set_key(user_id, book_id)
             value = json.dumps(payload)
@@ -112,8 +93,6 @@ class RedisChatCacheService:
         """Delete all tracked cache keys for a user's book (best-effort)."""
         try:
             client = self._get_client()
-            if client is None:
-                return
             set_key = build_book_cache_set_key(user_id, book_id)
             keys = list(client.smembers(set_key) or [])
             pipe = client.pipeline()
@@ -128,11 +107,8 @@ class RedisChatCacheService:
 
     def delete_user_cache(self, *, user_id: int) -> None:
         """Delete all Redis keys owned by a user, raising if cleanup fails."""
-        client = self._get_client()
-        if client is None:
-            raise ConnectionError("Redis cache client is unavailable")
-
         try:
+            client = self._get_client()
             client.ping()
             keys = list(client.scan_iter(match=f"rag:{user_id}:*", count=500))
             for start in range(0, len(keys), 500):

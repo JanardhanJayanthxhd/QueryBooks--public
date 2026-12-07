@@ -14,6 +14,14 @@ from src.services.cache_service import (
 
 
 class TestRedisChatCacheService:
+    def test_cache_and_health_share_redis_client(self):
+        from src.core.constants import redis_client
+        from src.core.health import redis_client as health_redis_client
+
+        svc = RedisChatCacheService()
+
+        assert svc._get_client() is redis_client is health_redis_client
+
     def test_normalize_question(self):
         assert normalize_question("  What   Is\nAI?  ") == "what is ai?"
 
