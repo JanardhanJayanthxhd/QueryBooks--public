@@ -62,73 +62,48 @@ uv run pytest
 
 ### Layers
 
+Each request flows left to right through four layers. Routers handle HTTP, services hold the business logic, repositories talk to storage, and the last column is the data and external services.
+
 ```mermaid
-flowchart TB
-    Client["Frontend (browser)"] -->|"session cookie or Bearer JWT"| App["FastAPI app<br/>CORS, SessionMiddleware, error handler"]
+flowchart LR
+    Client["Frontend"] --> App["FastAPI app<br/>CORS, sessions, error handler<br/>auth guard: cookie session or Bearer JWT"]
 
-    subgraph Routes["Routers (src/api/routes)"]
-        UserR["user.py<br/>password register, login, me"]
-        AuthR["auth.py<br/>OAuth, link, logout, delete account"]
-        BookR["books.py<br/>upload, list, get, rename, delete"]
-        DataR["data.py<br/>direct PDF upload"]
-        ChatR["chat.py<br/>per-book RAG chat + cache"]
+    subgraph Routers["1. Routers"]
+        R1["user.py, auth.py<br/>accounts and OAuth"]
+        R2["books.py, data.py<br/>library and uploads"]
+        R3["chat.py<br/>per-book RAG chat"]
     end
 
-    App --> Routes
-    Routes --> Guard["session_utility.authenticate_user<br/>cookie session or bearer JWT"]
-    Guard --> JWT["jwt.py"]
-    AuthR --> OAuthU["oauth_provider.py + oauth_utility.py<br/>Authlib"]
-
-    subgraph Services["Services (src/services)"]
-        UserS["UserService"]
-        AuthS["AuthService"]
-        BookS["BookService<br/>access checks, delete"]
-        Ingest["process_book_ingestion<br/>background task"]
-        DataS["DataService<br/>PyMuPDF chunking"]
-        CacheS["RedisChatCacheService"]
-        AIS["BaseAIService<br/>OpenAI or Local"]
-        AIU["ai_utility.py<br/>rewrite, retrieve, answer"]
+    subgraph Services["2. Services"]
+        S1["UserService<br/>AuthService"]
+        S2["BookService<br/>DataService<br/>background ingestion"]
+        S3["AI service<br/>rewrite, retrieve, answer<br/>chat cache"]
     end
 
-    UserR --> UserS
-    AuthR --> AuthS & DataS & CacheS
-    BookR --> BookS
-    BookR -.->|"BackgroundTasks"| Ingest
-    DataR --> DataS
-    ChatR --> BookS & CacheS & AIS
-    Ingest --> DataS
-    BookS --> DataS & CacheS
-    AIS --> AIU
-
-    subgraph Repos["Repositories and factory"]
-        UserRepo["UserRepository"]
-        AuthRepo["AuthRepository"]
-        BookRepo["BookRepository"]
-        DataRepo["DataRepository<br/>PGVector + psycopg"]
-        Factory["Provider factory<br/>OpenAI or Ollama"]
+    subgraph Repos["3. Repositories"]
+        P1["UserRepository<br/>AuthRepository"]
+        P2["BookRepository<br/>DataRepository"]
+        P3["Provider factory<br/>OpenAI or Ollama"]
     end
 
-    UserS --> UserRepo
-    AuthS --> AuthRepo
-    BookS --> BookRepo
-    Ingest --> BookRepo
-    DataS --> DataRepo
-    DataRepo --> Factory
-    AIU --> Factory
-
-    subgraph Infra["Data and external services"]
-        PG[("PostgreSQL<br/>user, book, oauth_identity, user_session")]
-        PGV[("pgvector<br/>langchain_pg_embedding")]
-        Redis[("Redis<br/>chat cache")]
-        LLM["OpenAI API or Ollama"]
-        OAuthExt["Google and GitHub OAuth"]
+    subgraph Stores["4. Data and external"]
+        PG[("PostgreSQL<br/>users, books, sessions")]
+        PGV[("pgvector<br/>embeddings")]
+        RD[("Redis<br/>chat cache")]
+        LLM["OpenAI or Ollama"]
+        OA["Google and GitHub<br/>OAuth"]
     end
 
-    UserRepo & AuthRepo & BookRepo --> PG
-    DataRepo --> PGV
-    CacheS --> Redis
-    Factory --> LLM
-    OAuthU --> OAuthExt
+    App --> R1 & R2 & R3
+    R1 --> S1 --> P1 --> PG
+    S1 --> OA
+    R2 --> S2 --> P2
+    P2 --> PG & PGV
+    R3 --> S3
+    S3 -->|"ownership check"| S2
+    S3 -->|"similarity search"| P2
+    S3 --> P3 --> LLM
+    S3 --> RD
 ```
 
 ### Upload and ingestion flow
