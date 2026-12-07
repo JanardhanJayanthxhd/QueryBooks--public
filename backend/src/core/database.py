@@ -3,8 +3,14 @@ from sqlalchemy.orm import sessionmaker
 
 from src.core.constants import CONNECTION
 
-engine = create_engine(url=CONNECTION)
-session_local = sessionmaker(autoflush=False, autocommit=False, bind=engine)
+engine = create_engine(
+    url=CONNECTION,
+    pool_size=20,
+    max_overflow=10,
+    pool_pre_ping=True,
+    future=True
+)
+session_local = sessionmaker(autoflush=False, autocommit=False, bind=engine, future=True)
 
 
 def get_db():

@@ -23,9 +23,7 @@ app.include_router(data.data)
 app.include_router(books.books)
 app.include_router(chat.chat)
 
-origins = [
-    settings.FE_URL,
-]
+origins = settings.FE_URL
 
 app.add_middleware(
     SessionMiddleware,
@@ -92,4 +90,6 @@ def health(
 
 # TO RUN LOCALLY
 if __name__ == "__main__":
-    uvicorn.run(app=app, port=5002, host="0.0.0.0", reload=True)
+    import uvicorn
+
+    uvicorn.run(app=app, port=5002, host="0.0.0.0", workers=4)

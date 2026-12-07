@@ -42,7 +42,7 @@ class Settings(BaseSettings, metaclass=Singleton):
     POSTGRESQL_PWD: str = Field(alias="POSTGRESQL_PWD")
     POSTGRESQL_HOST: str = Field(alias="POSTGRESQL_HOST")
     JWT_SECRET_KEY: str = Field(default="the-secret-key", alias="JWT_SECRET_KEY")
-    FE_URL: str = Field(alias="FE_URL")
+    FE_URL: str | list[str] = Field(alias="FE_URL")
     GOOGLE_CLIENT_ID: str = Field(min_length=1, alias="GOOGLE_CLIENT_ID")
     GOOGLE_CLIENT_SECRET: str = Field(min_length=1, alias="GOOGLE_CLIENT_SECRET")
     GOOGLE_REDIRECT_URI: str = Field(min_length=1, alias="GOOGLE_REDIRECT_URI")
@@ -80,6 +80,12 @@ class Settings(BaseSettings, metaclass=Singleton):
     REDIS_PASSWORD: str = Field(alias="REDIS_PASSWORD")
 
     LLM_NAME: str | None = None
+
+    @model_validator(mode="after")
+    def check_for_multiple_fe_endpoints(self) -> Self:
+        if "," in self.FE_URL:
+            self.FE_URL = self.FE_URL.split(",")
+        return self
 
     @model_validator(mode="after")
     def check_required_attributes(self) -> Self:
