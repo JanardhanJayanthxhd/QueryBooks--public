@@ -112,6 +112,14 @@ export default function Chat(): JSX.Element {
     return (
         <main className="mx-auto flex min-h-[calc(100dvh-121px)] w-[calc(100%-28px)] max-w-[1020px] flex-col sm:w-[calc(100%-40px)]">
             <section className="mx-auto flex w-full max-w-[1020px] flex-1 flex-col py-4 sm:py-7">
+                {book && (
+                    <p
+                        className="mx-auto mb-2 w-full max-w-[760px] truncate px-1 text-xs text-app-muted"
+                        title={book.title}
+                    >
+                        {book.title}
+                    </p>
+                )}
                 <div className="flex-1">
                     {!bookError && !book && (
                         <p className="mx-auto flex min-h-full w-full max-w-[760px] items-center justify-center py-16 text-center text-sm text-app-muted">
@@ -120,9 +128,9 @@ export default function Chat(): JSX.Element {
                     )}
                     {book && history.length === 0 && (
                         <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col items-center justify-center px-4 py-12 text-center text-app-muted">
-                            <h1 className="m-0 max-w-full truncate font-heading text-[clamp(1.9rem,7vw,3rem)] leading-tight font-semibold tracking-[-0.065em] text-app-text">
-                                {book.title}?
-                            </h1>
+                            <p className="m-0 font-heading text-lg font-semibold text-app-text">
+                                What would you like to know?
+                            </p>
                             <div className="mt-7 grid w-full max-w-[680px] grid-cols-1 items-start gap-3 text-left sm:grid-cols-3">
                                 {defaultQuestions.map((question) => (
                                     <button
