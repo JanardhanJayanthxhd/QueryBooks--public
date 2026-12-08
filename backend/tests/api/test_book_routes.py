@@ -163,3 +163,50 @@ def test_rename_book_returns_book_status_response(
     assert body["title"] == "New Title"
     assert body["embeddings_count"] == 12
     assert body["job"] is None
+
+
+def test_upload_book_falls_back_to_sync_defer_when_async_app_not_open(
+    client, auth_headers, mock_pdf_file, test_user, monkeypatch
+):
+    from procrastinate.exceptions import AppNotOpen
+
+    from src.api.main import app
+    from src.api.routes import books as books_routes
+
+    book_service = MagicMock()
+    book_service.create_processing_book.return_value = Book(
+        id=22,
+        user_id=test_user.id,
+        title="sync-fallback",
+        original_filename="sync-fallback.pdf",
+        file_path="sync-fallback.pdf",
+        file_hash="sync-hash",
+        page_count=0,
+        chunk_count=0,
+        status=BookUploadStatus.PROCESSING,
+    )
+    job = MagicMock(id=uuid.uuid4())
+    job_service = MagicMock()
+    job_service.create_new_job.return_value = job
+    data_service = MagicMock()
+
+    defer_async = AsyncMock(side_effect=AppNotOpen)
+    defer_sync = MagicMock()
+    monkeypatch.setattr(books_routes.ingest_book, "defer_async", defer_async)
+    monkeypatch.setattr(books_routes.ingest_book, "defer", defer_sync)
+
+    app.dependency_overrides[books_routes.get_book_service] = lambda: book_service
+    app.dependency_overrides[books_routes.get_data_service] = lambda: data_service
+    app.dependency_overrides[books_routes.get_job_service] = lambda: job_service
+
+    response = client.post(
+        "/books",
+        files={
+            "file": ("sync-fallback.pdf", BytesIO(mock_pdf_file), "application/pdf")
+        },
+        headers=auth_headers,
+    )
+
+    assert response.status_code == status.HTTP_202_ACCEPTED
+    defer_async.assert_awaited_once_with(job_id=str(job.id))
+    defer_sync.assert_called_once_with(job_id=str(job.id))

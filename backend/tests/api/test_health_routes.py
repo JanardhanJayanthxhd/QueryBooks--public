@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import redis
@@ -103,6 +103,11 @@ def test_startup_runs_all_health_checks_and_warns_if_redis_is_down():
         ),
         patch("src.core.health.check_llm_provider") as mock_llm_check,
         patch("src.core.config.Base.metadata.create_all") as mock_create_all,
+        patch("src.core.config.procrastinate_app.open", MagicMock()),
+        patch(
+            "src.core.config.procrastinate_app.open_async",
+            MagicMock(return_value=AsyncMock()),
+        ),
     ):
         connection = MagicMock()
         mock_engine.connect.return_value.__enter__.return_value = connection

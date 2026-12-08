@@ -13,7 +13,7 @@ os.environ.setdefault("OPENAI_EMBEDDING_MODEL", "text-embedding-large-3")
 os.environ.setdefault("OLLAMA_MODEL", "mistral:7b")
 os.environ.setdefault("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text:latest")
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -71,6 +71,11 @@ def client(test_db_engine, test_db_session):
 
     with (
         patch("src.core.config.engine", test_db_engine),
+        patch("src.core.config.procrastinate_app.open", MagicMock()),
+        patch(
+            "src.core.config.procrastinate_app.open_async",
+            MagicMock(return_value=AsyncMock()),
+        ),
         patch("src.core.health.check_redis"),
         patch("src.core.health.check_llm_provider"),
         TestClient(app) as test_client,

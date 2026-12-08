@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 from pathlib import Path
+from typing import Any
 
 from fastapi import (
     APIRouter,
@@ -10,6 +11,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from procrastinate.exceptions import AppNotOpen
 from sqlalchemy.orm import Session
 
 from src.core.constants import ResponseType, settings
@@ -50,6 +52,14 @@ def get_data_service() -> AbstractDataService:
 
 def get_job_service(db: Session = Depends(get_db)) -> AbstractJobService:
     return JobService(job_repo=JobRepository(session=db))
+
+
+async def defer_task(task: Any, **kwargs: Any) -> Any:
+    """Enqueue a Procrastinate task, falling back to sync defer if only the sync pool is open."""
+    try:
+        return await task.defer_async(**kwargs)
+    except AppNotOpen:
+        return await asyncio.to_thread(task.defer, **kwargs)
 
 
 def _build_book_status(
@@ -132,7 +142,7 @@ async def upload_book(
             book_id=book.id,
             status=JobStatus.QUEUED,
         )
-        await ingest_book.defer_async(job_id=str(job.id))
+        await defer_task(ingest_book, job_id=str(job.id))
     except HTTPException:
         if book is None:
             await asyncio.to_thread(destination_path.unlink, missing_ok=True)
@@ -144,7 +154,7 @@ async def upload_book(
         else:
             try:
                 book_service.delete_book(book_id=book.id, user_id=current_user.id)
-                await cleanup_book.defer_async(book_id=str(book.id))
+                await defer_task(cleanup_book, book_id=str(book.id))
             except Exception:
                 logger.exception(
                     "Failed to clean up incomplete upload for book_id=%s", book.id
@@ -244,7 +254,7 @@ async def delete_book(
         book_id=book_id, user_id=current_user.id
     )
     if cleanup_can_start:
-        await cleanup_book.defer_async(book_id=str(book_id))
+        await defer_task(cleanup_book, book_id=str(book_id))
     return APIResponse(
         response=ResponseType.SUCCESS,
         message={"deleted": True, "book_id": book_id},

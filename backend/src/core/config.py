@@ -1,3 +1,5 @@
+import asyncio
+import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -9,6 +11,7 @@ from src.core.database import engine
 from src.core.health import required_health_failures, run_health_checks
 from src.core.log import get_logger
 from src.models.base import Base
+from src.workers.queue import procrastinate_app
 
 logger = get_logger(__name__)
 
@@ -40,6 +43,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     logger.info("Startup health checks passed: %s", results)
     Base.metadata.create_all(bind=engine)
 
-    yield
+    if sys.platform == "win32" and isinstance(
+        asyncio.get_running_loop(), asyncio.ProactorEventLoop
+    ):
+        logger.warning(
+            "Windows ProactorEventLoop detected; opening Procrastinate in sync pool mode"
+        )
+        with procrastinate_app.open():
+            yield
+    else:
+        async with procrastinate_app.open_async():
+            yield
 
     logger.info("Shutting down application :(")
