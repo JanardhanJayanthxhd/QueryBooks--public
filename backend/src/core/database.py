@@ -8,9 +8,16 @@ engine = create_engine(
     pool_size=20,
     max_overflow=10,
     pool_pre_ping=True,
-    future=True
+    future=True,
+    echo=False,
 )
-session_local = sessionmaker(autoflush=False, autocommit=False, bind=engine, future=True)
+session_local = sessionmaker(
+    autoflush=False,
+    autocommit=False,
+    bind=engine,
+    future=True,
+    expire_on_commit=False,
+)
 
 
 def get_db():

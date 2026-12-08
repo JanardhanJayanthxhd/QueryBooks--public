@@ -1,3 +1,4 @@
+import procrastinate
 import uvicorn
 from fastapi import Depends, FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,8 +16,14 @@ from src.core.log import get_logger, setup_logging
 from src.exceptions.base import BaseAppException
 
 setup_logging()
+
 logger = get_logger(__name__)
 app = FastAPI(lifespan=lifespan)
+
+procrastinate_app = procrastinate.App(
+    connector=procrastinate.PsycopgConnector(conninfo=settings.PROCRASTINATE_CONNECTION)
+)
+
 app.include_router(auth.auth)
 app.include_router(user.user)
 app.include_router(data.data)
