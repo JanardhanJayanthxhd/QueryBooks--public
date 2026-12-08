@@ -115,3 +115,69 @@ class DataRepository(AbstractDataRepo):
                 "Error while deleting user embeddings for user_id=%s", user_id
             )
             raise
+
+    def count_book_embeddings(
+        self, book_id: int, user_id: int | None = None
+    ) -> int:
+        """Count vector chunks associated with a book."""
+        pg_connection = self.__connection.replace(
+            "postgresql+psycopg://", "postgresql://"
+        )
+        metadata_filter: dict[str, int] = {"book_id": book_id}
+        if user_id is not None:
+            metadata_filter["user_id"] = user_id
+        try:
+            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM langchain_pg_embedding e
+                    WHERE e.cmetadata @> %s::jsonb
+                    """,
+                    (json.dumps(metadata_filter),),
+                )
+                row = cur.fetchone()
+                return int(row[0]) if row else 0
+        except Exception:
+            logger.exception(
+                "Error while counting book embeddings for book_id=%s", book_id
+            )
+            return 0
+
+    def count_books_embeddings(
+        self, book_ids: list[int], user_id: int | None = None
+    ) -> dict[int, int]:
+        """Count vector chunks associated with multiple books in one query."""
+        if not book_ids:
+            return {}
+        pg_connection = self.__connection.replace(
+            "postgresql+psycopg://", "postgresql://"
+        )
+        book_id_strs = [str(bid) for bid in book_ids]
+        try:
+            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                if user_id is not None:
+                    cur.execute(
+                        """
+                        SELECT (e.cmetadata->>'book_id')::int AS book_id, COUNT(*)
+                        FROM langchain_pg_embedding e
+                        WHERE e.cmetadata->>'book_id' = ANY(%s)
+                          AND e.cmetadata @> %s::jsonb
+                        GROUP BY (e.cmetadata->>'book_id')::int
+                        """,
+                        (book_id_strs, json.dumps({"user_id": user_id})),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT (e.cmetadata->>'book_id')::int AS book_id, COUNT(*)
+                        FROM langchain_pg_embedding e
+                        WHERE e.cmetadata->>'book_id' = ANY(%s)
+                        GROUP BY (e.cmetadata->>'book_id')::int
+                        """,
+                        (book_id_strs,),
+                    )
+                return {int(row[0]): int(row[1]) for row in cur.fetchall()}
+        except Exception:
+            logger.exception("Error while batch-counting book embeddings")
+            return {}

@@ -284,3 +284,40 @@ class TestHashChecking:
 
         # Should return False on error
         assert result is False
+
+    @patch("src.repository.data_repo.psycopg.connect")
+    def test_count_book_embeddings(self, mock_connect):
+        from src.repository.data_repo import DataRepository
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchone.return_value = (42,)
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = MagicMock(return_value=mock_cursor)
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=None)
+
+        mock_connect.return_value.__enter__ = MagicMock(return_value=mock_conn)
+        mock_connect.return_value.__exit__ = MagicMock(return_value=None)
+
+        repo = DataRepository()
+        assert repo.count_book_embeddings(book_id=7, user_id=1) == 42
+
+    @patch("src.repository.data_repo.psycopg.connect")
+    def test_count_books_embeddings(self, mock_connect):
+        from src.repository.data_repo import DataRepository
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [(7, 32), (9, 64)]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__enter__ = MagicMock(return_value=mock_cursor)
+        mock_conn.cursor.return_value.__exit__ = MagicMock(return_value=None)
+
+        mock_connect.return_value.__enter__ = MagicMock(return_value=mock_conn)
+        mock_connect.return_value.__exit__ = MagicMock(return_value=None)
+
+        repo = DataRepository()
+        assert repo.count_books_embeddings(book_ids=[7, 9], user_id=1) == {
+            7: 32,
+            9: 64,
+        }

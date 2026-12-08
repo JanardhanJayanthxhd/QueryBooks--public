@@ -21,12 +21,12 @@ from src.interface.book_service import AbstractBookService
 from src.interface.data_service import AbstractDataService
 from src.interface.job_service import AbstractJobService
 from src.models.book import Book
-from src.models.job import JobStatus
+from src.models.job import IngestionJob, JobStatus
 from src.models.user import User
 from src.repository.book_repo import BookRepository
 from src.repository.data_repo import DataRepository
 from src.repository.job_repo import JobRepository
-from src.schema.book import BookRenameRequest
+from src.schema.book import BookRenameRequest, BookStatusResponse, IngestionJobOut
 from src.schema.response import APIResponse
 from src.services.book_service import BookService
 from src.services.data_service import DataService
@@ -52,19 +52,42 @@ def get_job_service(db: Session = Depends(get_db)) -> AbstractJobService:
     return JobService(job_repo=JobRepository(session=db))
 
 
-def book_to_dict(book: Book) -> dict:
-    return {
-        "id": book.id,
-        "title": book.title,
-        "original_filename": book.original_filename,
-        "file_hash": book.file_hash,
-        "page_count": book.page_count,
-        "chunk_count": book.chunk_count,
-        "status": book.status.value
-        if hasattr(book.status, "value")
-        else str(book.status),
-        "created_at": book.created_at.isoformat() if book.created_at else None,
-    }
+def _build_book_status(
+    session: Session, book: Book, embeddings_count: int
+) -> BookStatusResponse:
+    """Assemble live status for a book: its metadata, latest job, and embedding count."""
+    latest_job = (
+        session.query(IngestionJob)
+        .filter(IngestionJob.book_id == book.id)
+        .order_by(IngestionJob.updated_at.desc())
+        .first()
+    )
+    status_value = (
+        book.status.value if hasattr(book.status, "value") else str(book.status)
+    )
+    return BookStatusResponse(
+        id=book.id,
+        user_id=book.user_id,
+        title=book.title,
+        original_filename=book.original_filename,
+        file_hash=book.file_hash,
+        page_count=book.page_count,
+        chunk_count=book.chunk_count,
+        status=status_value,
+        created_at=book.created_at,
+        embeddings_count=embeddings_count,
+        job=(
+            IngestionJobOut(
+                id=latest_job.id,
+                book_id=latest_job.book_id,
+                status=latest_job.status,
+                error=latest_job.error,
+                updated_at=latest_job.updated_at,
+            )
+            if latest_job is not None
+            else None
+        ),
+    )
 
 
 @books.post("/books", response_model=APIResponse, status_code=status.HTTP_202_ACCEPTED)
@@ -141,12 +164,26 @@ async def upload_book(
 @books.get("/books", response_model=APIResponse)
 def list_books(
     current_user: User = Depends(authenticate_user),
+    db: Session = Depends(get_db),
     book_service: AbstractBookService = Depends(get_book_service),
+    data_service: AbstractDataService = Depends(get_data_service),
 ):
     books_list = book_service.list_books(user_id=current_user.id)
+    embedding_counts = data_service.count_books_embeddings(
+        book_ids=[b.id for b in books_list], user_id=current_user.id
+    )
     return APIResponse(
         response=ResponseType.SUCCESS,
-        message={"books": [book_to_dict(b) for b in books_list]},
+        message={
+            "books": [
+                _build_book_status(
+                    session=db,
+                    book=b,
+                    embeddings_count=embedding_counts.get(b.id, 0),
+                ).model_dump(mode="json")
+                for b in books_list
+            ]
+        },
     )
 
 
@@ -154,11 +191,21 @@ def list_books(
 def get_book(
     book_id: int,
     current_user: User = Depends(authenticate_user),
+    db: Session = Depends(get_db),
     book_service: AbstractBookService = Depends(get_book_service),
+    data_service: AbstractDataService = Depends(get_data_service),
 ):
     book = book_service.get_book(book_id=book_id, user_id=current_user.id)
+    embeddings_count = data_service.count_book_embeddings(
+        book_id=book.id, user_id=current_user.id
+    )
     return APIResponse(
-        response=ResponseType.SUCCESS, message={"book": book_to_dict(book)}
+        response=ResponseType.SUCCESS,
+        message={
+            "book": _build_book_status(
+                session=db, book=book, embeddings_count=embeddings_count
+            ).model_dump(mode="json")
+        },
     )
 
 
@@ -167,13 +214,23 @@ def rename_book(
     book_id: int,
     payload: BookRenameRequest,
     current_user: User = Depends(authenticate_user),
+    db: Session = Depends(get_db),
     book_service: AbstractBookService = Depends(get_book_service),
+    data_service: AbstractDataService = Depends(get_data_service),
 ):
     book = book_service.rename_book(
         book_id=book_id, user_id=current_user.id, title=payload.title
     )
+    embeddings_count = data_service.count_book_embeddings(
+        book_id=book.id, user_id=current_user.id
+    )
     return APIResponse(
-        response=ResponseType.SUCCESS, message={"book": book_to_dict(book)}
+        response=ResponseType.SUCCESS,
+        message={
+            "book": _build_book_status(
+                session=db, book=book, embeddings_count=embeddings_count
+            ).model_dump(mode="json")
+        },
     )
 
 

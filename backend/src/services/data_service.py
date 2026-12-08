@@ -74,3 +74,13 @@ class DataService(AbstractDataService):
 
     def add_documents(self, documents: list[Document]) -> None:
         self.repo.add_documents(documents)
+
+    def count_book_embeddings(
+        self, book_id: int, user_id: int | None = None
+    ) -> int:
+        return self.repo.count_book_embeddings(book_id=book_id, user_id=user_id)
+
+    def count_books_embeddings(
+        self, book_ids: list[int], user_id: int | None = None
+    ) -> dict[int, int]:
+        return self.repo.count_books_embeddings(book_ids=book_ids, user_id=user_id)

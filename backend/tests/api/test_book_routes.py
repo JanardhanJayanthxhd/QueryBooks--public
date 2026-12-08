@@ -74,3 +74,92 @@ def test_upload_book_enqueues_ingestion_job(
     )
     defer_async.assert_awaited_once_with(job_id=str(job.id))
     data_service.write_file_bytes.assert_called_once()
+
+
+def test_list_and_get_books_include_job_and_embeddings_count(
+    client, auth_headers, test_db_session, test_user
+):
+    from src.api.main import app
+    from src.api.routes import books as books_routes
+    from src.models.job import IngestionJob, JobStatus
+
+    book = Book(
+        user_id=test_user.id,
+        title="Ingesting Book",
+        original_filename="ingesting.pdf",
+        file_path="ingesting.pdf",
+        file_hash="hash-123",
+        page_count=10,
+        chunk_count=64,
+        status=BookUploadStatus.PROCESSING,
+    )
+    test_db_session.add(book)
+    test_db_session.commit()
+    test_db_session.refresh(book)
+
+    job = IngestionJob(
+        book_id=book.id,
+        status=JobStatus.RUNNING.value,
+        error=None,
+    )
+    test_db_session.add(job)
+    test_db_session.commit()
+    test_db_session.refresh(job)
+
+    data_service = MagicMock()
+    data_service.count_books_embeddings.return_value = {book.id: 32}
+    data_service.count_book_embeddings.return_value = 32
+    app.dependency_overrides[books_routes.get_data_service] = lambda: data_service
+
+    list_resp = client.get("/books", headers=auth_headers)
+    assert list_resp.status_code == status.HTTP_200_OK
+    listed = list_resp.json()["message"]["books"]
+    assert len(listed) == 1
+    assert listed[0]["id"] == book.id
+    assert listed[0]["chunk_count"] == 64
+    assert listed[0]["embeddings_count"] == 32
+    assert listed[0]["status"] == "processing"
+    assert listed[0]["job"]["id"] == str(job.id)
+    assert listed[0]["job"]["status"] == JobStatus.RUNNING.value
+
+    get_resp = client.get(f"/books/{book.id}", headers=auth_headers)
+    assert get_resp.status_code == status.HTTP_200_OK
+    fetched = get_resp.json()["message"]["book"]
+    assert fetched["embeddings_count"] == 32
+    assert fetched["job"]["id"] == str(job.id)
+
+
+def test_rename_book_returns_book_status_response(
+    client, auth_headers, test_db_session, test_user
+):
+    from src.api.main import app
+    from src.api.routes import books as books_routes
+
+    book = Book(
+        user_id=test_user.id,
+        title="Old Title",
+        original_filename="old.pdf",
+        file_path="old.pdf",
+        file_hash="hash-rename",
+        page_count=5,
+        chunk_count=12,
+        status=BookUploadStatus.READY,
+    )
+    test_db_session.add(book)
+    test_db_session.commit()
+    test_db_session.refresh(book)
+
+    data_service = MagicMock()
+    data_service.count_book_embeddings.return_value = 12
+    app.dependency_overrides[books_routes.get_data_service] = lambda: data_service
+
+    resp = client.patch(
+        f"/books/{book.id}",
+        json={"title": "New Title"},
+        headers=auth_headers,
+    )
+    assert resp.status_code == status.HTTP_200_OK
+    body = resp.json()["message"]["book"]
+    assert body["title"] == "New Title"
+    assert body["embeddings_count"] == 12
+    assert body["job"] is None

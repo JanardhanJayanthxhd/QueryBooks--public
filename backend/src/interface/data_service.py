@@ -36,3 +36,15 @@ class AbstractDataService(ABC):
     @abstractmethod
     def add_documents(self, documents: list[Document]) -> None:
         """Persist document chunks and generate their embeddings."""
+
+    @abstractmethod
+    def count_book_embeddings(
+        self, book_id: int, user_id: int | None = None
+    ) -> int:
+        """Count vector chunks stored for a book."""
+
+    @abstractmethod
+    def count_books_embeddings(
+        self, book_ids: list[int], user_id: int | None = None
+    ) -> dict[int, int]:
+        """Count vector chunks stored for multiple books."""

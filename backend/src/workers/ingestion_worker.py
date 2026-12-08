@@ -95,7 +95,7 @@ async def ingest_book(job_id: str) -> None:
             book_id,
             job_uuid,
             page_count,
-            0,
+            chunk_count,
         )
 
         if await abort_if_cancelled(job_uuid, book_id):
@@ -116,7 +116,7 @@ async def ingest_book(job_id: str) -> None:
                 book_id,
                 job_uuid,
                 page_count,
-                batch_start + len(batch),
+                chunk_count,
             )
 
         if await abort_if_cancelled(job_uuid, book_id):

@@ -35,3 +35,15 @@ class AbstractDataRepo(ABC):
     @abstractmethod
     def delete_documents_by_user_id(self, user_id: int) -> None:
         """Delete all vector chunks associated with a user."""
+
+    @abstractmethod
+    def count_book_embeddings(
+        self, book_id: int, user_id: int | None = None
+    ) -> int:
+        """Count vector chunks associated with a book."""
+
+    @abstractmethod
+    def count_books_embeddings(
+        self, book_ids: list[int], user_id: int | None = None
+    ) -> dict[int, int]:
+        """Count vector chunks associated with multiple books."""
