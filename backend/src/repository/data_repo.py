@@ -2,7 +2,7 @@ import psycopg
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from src.core.constants import settings
+from src.core.constants import CONNECTION
 from src.core.log import get_logger
 from src.factory import get_provider_factory
 from src.interface.data_repo import AbstractDataRepo
@@ -26,9 +26,7 @@ class DataRepository(AbstractDataRepo):
         """
         self.chunk_size: int = chunk_size
         self.chunk_overlap: int = chunk_overlap
-        self.__connection: str = (
-            f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
-        )
+        self.__connection: str = CONNECTION
 
     @property
     def vector_store(self):
