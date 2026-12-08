@@ -1,22 +1,23 @@
 ### Building and running your application
 
-When you're ready, start your application by running:
-`docker compose up --build`.
+Make sure `backend/.env` is configured (copy from `backend/.env.example`), then run from the repository root:
 
-Your application will be available at http://localhost:5002.
+```sh
+docker compose --env-file backend/.env up --build
+```
 
-### Deploying your application to the cloud
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:5002
 
-First, build your image, e.g.: `docker build -t myapp .`.
-If your cloud uses a different CPU architecture than your development
-machine (e.g., you are on a Mac M1 and your cloud provider is amd64),
-you'll want to build the image for that platform, e.g.:
-`docker build --platform=linux/amd64 -t myapp .`.
+> `compose.yaml` overrides `POSTGRESQL_HOST=db`, `POSTGRESQL_PORT=5432`, `REDIS_HOST=redis`, and `REDIS_PORT=6379` inside the backend container so your local `.env` works in both local and Docker Compose runs.
 
-Then, push it to your registry, e.g. `docker push myregistry.com/myapp`.
+### Building individual images
 
-Consult Docker's [getting started](https://docs.docker.com/go/get-started-sharing/)
-docs for more detail on building and pushing.
+- Backend: `docker build -t querybooks-backend ./backend`
+- Frontend: `docker build --build-arg VITE_BACKEND_URL=http://localhost:5002 -t querybooks-frontend ./frontend`
+
+If your cloud uses a different CPU architecture than your development machine (e.g., Apple Silicon vs. `amd64`), pass `--platform=linux/amd64` to `docker build`.
 
 ### References
+
 * [Docker's Python guide](https://docs.docker.com/language/python/)

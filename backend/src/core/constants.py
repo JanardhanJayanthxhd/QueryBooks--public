@@ -2,6 +2,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Literal, Self
 
+import redis
 from dotenv import load_dotenv
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
@@ -41,7 +42,7 @@ class Settings(BaseSettings, metaclass=Singleton):
     POSTGRESQL_PWD: str = Field(alias="POSTGRESQL_PWD")
     POSTGRESQL_HOST: str = Field(alias="POSTGRESQL_HOST")
     JWT_SECRET_KEY: str = Field(default="the-secret-key", alias="JWT_SECRET_KEY")
-    FE_URL: str = Field(alias="FE_URL")
+    FE_URL: str | list[str] = Field(alias="FE_URL")
     GOOGLE_CLIENT_ID: str = Field(min_length=1, alias="GOOGLE_CLIENT_ID")
     GOOGLE_CLIENT_SECRET: str = Field(min_length=1, alias="GOOGLE_CLIENT_SECRET")
     GOOGLE_REDIRECT_URI: str = Field(min_length=1, alias="GOOGLE_REDIRECT_URI")
@@ -81,6 +82,12 @@ class Settings(BaseSettings, metaclass=Singleton):
     LLM_NAME: str | None = None
 
     @model_validator(mode="after")
+    def check_for_multiple_fe_endpoints(self) -> Self:
+        if "," in self.FE_URL:
+            self.FE_URL = self.FE_URL.split(",")
+        return self
+
+    @model_validator(mode="after")
     def check_required_attributes(self) -> Self:
         if self.SESSION_COOKIE_SAMESITE == "none" and not self.SESSION_COOKIE_SECURE:
             raise ValueError("SESSION_COOKIE_SAMESITE=none requires secure cookies")
@@ -115,6 +122,16 @@ class Settings(BaseSettings, metaclass=Singleton):
 
 
 settings = Settings()
+
+redis_client: redis.Redis = redis.Redis(
+    host=settings.REDIS_HOST,
+    port=settings.REDIS_PORT,
+    db=settings.REDIS_DB,
+    password=settings.REDIS_PASSWORD or None,
+    decode_responses=True,
+    socket_connect_timeout=0.5,
+    socket_timeout=0.5,
+)
 
 # Defaults
 CONNECTION: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"

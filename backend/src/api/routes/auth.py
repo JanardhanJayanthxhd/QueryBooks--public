@@ -30,9 +30,9 @@ from src.interface.data_service import AbstractDataService
 from src.models.user import User
 from src.repository.auth_repo import AuthRepository
 from src.repository.data_repo import DataRepository
+from src.services.auth_service import AuthService
 from src.services.cache_service import RedisChatCacheService
 from src.services.data_service import DataService
-from src.services.auth_service import AuthService
 
 auth = APIRouter()
 logger = get_logger(__name__)

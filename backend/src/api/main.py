@@ -1,12 +1,16 @@
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from src.api.routes import auth, books, chat, data, user
 from src.core.config import lifespan
 from src.core.constants import settings
+from src.core.database import get_db
+from src.core.health import required_health_failures, run_health_checks
 from src.core.log import get_logger, setup_logging
 from src.exceptions.base import BaseAppException
 
@@ -19,9 +23,7 @@ app.include_router(data.data)
 app.include_router(books.books)
 app.include_router(chat.chat)
 
-origins = [
-    settings.FE_URL,
-]
+origins = settings.FE_URL
 
 app.add_middleware(
     SessionMiddleware,
@@ -60,15 +62,34 @@ async def app_exception_handler(request: Request, exec: BaseAppException):
 
 @app.get("/")
 async def hw():
-    """Health check endpoint to verify server status.
+    """Return a simple greeting from the API.
 
     Returns:
-        dict: A simple static JSON greeting.
+        dict: A static JSON greeting.
     """
     logger.info("Hi from /!")
     return {"jello": "world"}
 
 
+@app.get("/health")
+def health(
+    response: Response, db: Session = Depends(get_db)
+) -> dict[str, str | dict[str, str]]:
+    """Report database, cache, and configured LLM-provider connectivity."""
+    results = run_health_checks(lambda: db.execute(text("SELECT 1")))
+    if required_health_failures(results):
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        overall_status = "unhealthy"
+    elif any(result == "unavailable" for result in results.values()):
+        overall_status = "degraded"
+    else:
+        overall_status = "ok"
+
+    return {"status": overall_status, "checks": results}
+
+
 # TO RUN LOCALLY
 if __name__ == "__main__":
-    uvicorn.run(app=app, port=5002, host="0.0.0.0", reload=True)
+    import uvicorn
+
+    uvicorn.run(app=app, port=5002, host="0.0.0.0", workers=4)

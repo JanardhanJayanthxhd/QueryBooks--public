@@ -1,16 +1,35 @@
 services:
-  server:
+  backend:
     build:
-      context: .
+      context: ./backend
+      dockerfile: Dockerfile
     env_file:
-      - .env
+      - ./backend/.env
+    environment:
+      POSTGRESQL_HOST: db
+      POSTGRESQL_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
     ports:
       - "5002:5002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-http://localhost:5002}
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
 
   db:
     image: pgvector/pgvector:pg17
@@ -18,16 +37,15 @@ services:
     user: postgres
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     environment:
-      POSTGRES_DB: ...          # vector db name
-      POSTGRES_USER: postgres   # default pg username
-      # use a secrets/db_pwd.txt in prod
-      POSTGRES_PASSWORD: ...   # postgresql password
+      POSTGRES_DB: ${POSTGRESQL_DB_NAME:-querybooks}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRESQL_PWD:-postgres}
     expose:
       - "5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB:-querybooks}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,6 +57,11 @@ services:
       - "6379:6379"
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   db-data:

@@ -130,6 +130,18 @@ graph TD
 
 ## Endpoints
 
+### GET `/health`
+
+Checks PostgreSQL, Redis, and the configured LLM provider (`openai` or `ollama`).
+The provider check verifies network access to its API. Returns `200` with
+`status: "ok"` when all checks pass, or `"degraded"` when only the optional
+Redis cache is unavailable. Returns `503` with `"unhealthy"` if PostgreSQL or
+the configured LLM provider is unavailable.
+
+The application runs the same dependency checks during startup. Startup stops
+if PostgreSQL or the configured LLM provider is unavailable; Redis is optional,
+so the service starts in a degraded state if Redis is down.
+
 ### POST `/user/register`
 
 Creates a new user. The password is hashed with Argon2 before being stored — the raw password never touches the database.

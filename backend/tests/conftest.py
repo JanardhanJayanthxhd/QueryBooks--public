@@ -70,6 +70,8 @@ def client(test_db_engine, test_db_session):
 
     with (
         patch("src.core.config.engine", test_db_engine),
+        patch("src.core.health.check_redis"),
+        patch("src.core.health.check_llm_provider"),
         TestClient(app) as test_client,
     ):
         yield test_client
