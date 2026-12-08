@@ -55,21 +55,6 @@ function getBookProgress(book: Book): number {
     return 0;
 }
 
-function getStatusLabel(book: Book, progress: number): string {
-    if (book.status === 'deleting') return 'Deleting…';
-    if (book.status === 'failed') return 'Processing failed';
-    if (book.status === 'processing') {
-        if ((book.chunk_count ?? 0) > 0) {
-            return `Processing · ${progress}%`;
-        }
-        if (book.job?.status === 'RUNNING') {
-            return `Preparing · ${progress}%`;
-        }
-        return 'Queued · 0%';
-    }
-    return '';
-}
-
 /**
  * Renders the library page and manages book loading, uploading, polling, deletion, and renaming.
  */
@@ -539,7 +524,6 @@ export default function Library(): JSX.Element {
                         const canDelete = !isDeleting;
                         const tone = coverTones[index % coverTones.length];
                         const progress = getBookProgress(book);
-                        const statusLabel = getStatusLabel(book, progress);
 
                         return (
                             <article
@@ -587,32 +571,27 @@ export default function Library(): JSX.Element {
                                         }`}
                                         aria-disabled="true"
                                     >
-                                        <span
-                                            className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md sm:text-xs ${
-                                                isFailed
-                                                    ? 'bg-red-900/80'
-                                                    : 'bg-slate-950/75'
-                                            }`}
-                                            title={
-                                                isProcessing &&
-                                                (book.chunk_count ?? 0) > 0
-                                                    ? `${book.embeddings_count}/${book.chunk_count} chunks embedded`
-                                                    : isFailed
-                                                      ? (book.job?.error ??
-                                                        undefined)
-                                                      : undefined
-                                            }
-                                        >
-                                            {isProcessing && (
-                                                <span
-                                                    aria-hidden="true"
-                                                    className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400"
-                                                />
-                                            )}
-                                            <span className="truncate">
-                                                {statusLabel}
+                                        {(isDeleting || isFailed) && (
+                                            <span
+                                                className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md sm:text-xs ${
+                                                    isFailed
+                                                        ? 'bg-red-900/80'
+                                                        : 'bg-slate-950/75'
+                                                }`}
+                                                title={
+                                                    isFailed
+                                                        ? (book.job?.error ??
+                                                          undefined)
+                                                        : undefined
+                                                }
+                                            >
+                                                <span className="truncate">
+                                                    {isDeleting
+                                                        ? 'Deleting…'
+                                                        : 'Processing failed'}
+                                                </span>
                                             </span>
-                                        </span>
+                                        )}
                                         <span className="line-clamp-4 break-words font-heading text-[clamp(1rem,5vw,1.8rem)] leading-tight font-semibold tracking-[-0.055em]">
                                             {book.title}
                                         </span>
