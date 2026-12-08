@@ -6,7 +6,12 @@ from src.models.book import Book
 class AbstractBookService(ABC):
     @abstractmethod
     def create_processing_book(
-        self, user_id: int, title: str, original_filename: str, file_hash: str, page_count: int
+        self,
+        user_id: int,
+        title: str,
+        original_filename: str,
+        file_hash: str,
+        file_path: str,
     ) -> Book:
         pass
 
@@ -23,5 +28,5 @@ class AbstractBookService(ABC):
         pass
 
     @abstractmethod
-    def delete_book(self, book_id: int, user_id: int) -> None:
+    def delete_book(self, book_id: int, user_id: int) -> bool:
         pass

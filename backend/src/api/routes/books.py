@@ -1,6 +1,9 @@
+import asyncio
+import uuid
+from pathlib import Path
+
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     File,
     HTTPException,
@@ -9,20 +12,27 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
-from src.core.constants import ResponseType
+from src.core.constants import ResponseType, settings
 from src.core.database import get_db
 from src.core.log import get_logger
 from src.core.session_utility import authenticate_user
 from src.core.utility import hash_bytes
 from src.interface.book_service import AbstractBookService
+from src.interface.data_service import AbstractDataService
+from src.interface.job_service import AbstractJobService
 from src.models.book import Book
+from src.models.job import JobStatus
 from src.models.user import User
 from src.repository.book_repo import BookRepository
 from src.repository.data_repo import DataRepository
+from src.repository.job_repo import JobRepository
 from src.schema.book import BookRenameRequest
 from src.schema.response import APIResponse
-from src.services.book_service import BookService, process_book_ingestion
+from src.services.book_service import BookService
 from src.services.data_service import DataService
+from src.services.job_service import JobService
+from src.workers.deletion_worker import cleanup_book
+from src.workers.ingestion_worker import ingest_book
 
 books = APIRouter()
 logger = get_logger(__name__)
@@ -32,6 +42,14 @@ def get_book_service(db: Session = Depends(get_db)) -> AbstractBookService:
     return BookService(
         repo=BookRepository(session=db), data_service=DataService(repo=DataRepository())
     )
+
+
+def get_data_service() -> AbstractDataService:
+    return DataService(repo=DataRepository())
+
+
+def get_job_service(db: Session = Depends(get_db)) -> AbstractJobService:
+    return JobService(job_repo=JobRepository(session=db))
 
 
 def book_to_dict(book: Book) -> dict:
@@ -51,10 +69,11 @@ def book_to_dict(book: Book) -> dict:
 
 @books.post("/books", response_model=APIResponse, status_code=status.HTTP_202_ACCEPTED)
 async def upload_book(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
+    data_service: AbstractDataService = Depends(get_data_service),
+    job_service: AbstractJobService = Depends(get_job_service),
 ):
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
@@ -62,34 +81,60 @@ async def upload_book(
             detail="Only supports .pdf files",
         )
 
+    original_filename = Path(file.filename).name
+    title = Path(original_filename).stem
     content = await file.read()
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded PDF file is empty.",
+        )
     file_hash = hash_bytes(data=content)
-    title = file.filename.split(".pdf")[0]
+    destination_path = (settings.STORAGE_DIR / f"{uuid.uuid4()}.pdf").resolve()
+    book: Book | None = None
     try:
-        book = book_service.create_processing_book(
+        await asyncio.to_thread(
+            data_service.write_file_bytes, destination_path, content
+        )
+        book = await asyncio.to_thread(
+            book_service.create_processing_book,
             user_id=current_user.id,
             title=title,
-            original_filename=file.filename,
+            original_filename=original_filename,
             file_hash=file_hash,
-            page_count=0,
+            file_path=str(destination_path),
         )
+        job = await asyncio.to_thread(
+            job_service.create_new_job,
+            book_id=book.id,
+            status=JobStatus.QUEUED,
+        )
+        await ingest_book.defer_async(job_id=str(job.id))
     except HTTPException:
+        if book is None:
+            await asyncio.to_thread(destination_path.unlink, missing_ok=True)
         raise
     except Exception as e:
         logger.exception("Failed to create book: %s", e)
+        if book is None:
+            await asyncio.to_thread(destination_path.unlink, missing_ok=True)
+        else:
+            try:
+                book_service.delete_book(book_id=book.id, user_id=current_user.id)
+                await cleanup_book.defer_async(book_id=str(book.id))
+            except Exception:
+                logger.exception(
+                    "Failed to clean up incomplete upload for book_id=%s", book.id
+                )
         raise HTTPException(status_code=500, detail="Failed to create book") from e
-
-    background_tasks.add_task(
-        process_book_ingestion,
-        book.id,
-        current_user.id,
-        content,
-        file.filename,
-    )
 
     return APIResponse(
         response=ResponseType.SUCCESS,
-        message={"book_id": book.id, "status": book.status.value},
+        message={
+            "book_id": book.id,
+            "job_id": str(job.id),
+            "status": book.status.value,
+        },
     )
 
 
@@ -133,12 +178,16 @@ def rename_book(
 
 
 @books.delete("/books/{book_id}", response_model=APIResponse)
-def delete_book(
+async def delete_book(
     book_id: int,
     current_user: User = Depends(authenticate_user),
     book_service: AbstractBookService = Depends(get_book_service),
 ):
-    book_service.delete_book(book_id=book_id, user_id=current_user.id)
+    cleanup_can_start = book_service.delete_book(
+        book_id=book_id, user_id=current_user.id
+    )
+    if cleanup_can_start:
+        await cleanup_book.defer_async(book_id=str(book_id))
     return APIResponse(
         response=ResponseType.SUCCESS,
         message={"deleted": True, "book_id": book_id},

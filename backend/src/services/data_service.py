@@ -1,3 +1,8 @@
+from pathlib import Path
+
+from langchain_community.document_loaders import PyMuPDFLoader
+from langchain_core.documents import Document
+
 from src.core.log import get_logger
 from src.core.utility import hash_bytes
 from src.interface.data_repo import AbstractDataRepo
@@ -40,8 +45,32 @@ class DataService(AbstractDataService):
         logger.info("Added %s chunks for file %s", chunk_count, filename)
         return f"File - {filename} - added successfully", page_count, chunk_count
 
-    def delete_book_embeddings(self, book_id: int, user_id: int) -> None:
+    def delete_book_embeddings(
+        self, book_id: int, user_id: int | None = None
+    ) -> None:
         self.repo.delete_documents_by_book_id(book_id=book_id, user_id=user_id)
 
     def delete_user_embeddings(self, user_id: int) -> None:
         self.repo.delete_documents_by_user_id(user_id=user_id)
+
+    def write_file_bytes(self, destination_path: Path, file_bytes: bytes) -> None:
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
+        destination_path.write_bytes(file_bytes)
+
+    def load_pdf_document(self, file_path: str) -> list[Document]:
+        path = Path(file_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"PDF file not found in durable storage: {path}")
+
+        loader = PyMuPDFLoader(str(path), mode="page")
+        return [
+            document
+            for document in loader.load()
+            if document.page_content and document.page_content.strip()
+        ]
+
+    def split_documents(self, documents: list[Document]) -> list[Document]:
+        return self.repo.text_splitter.split_documents(documents)
+
+    def add_documents(self, documents: list[Document]) -> None:
+        self.repo.add_documents(documents)

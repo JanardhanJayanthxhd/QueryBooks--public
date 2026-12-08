@@ -43,6 +43,8 @@ class Settings(BaseSettings, metaclass=Singleton):
     POSTGRESQL_HOST: str = Field(alias="POSTGRESQL_HOST")
     JWT_SECRET_KEY: str = Field(default="the-secret-key", alias="JWT_SECRET_KEY")
     FE_URL: str | list[str] = Field(alias="FE_URL")
+    STORAGE_DIR: Path = Field(default=Path("./storage"), alias="STORAGE_DIR")
+    # OAUTH
     GOOGLE_CLIENT_ID: str = Field(min_length=1, alias="GOOGLE_CLIENT_ID")
     GOOGLE_CLIENT_SECRET: str = Field(min_length=1, alias="GOOGLE_CLIENT_SECRET")
     GOOGLE_REDIRECT_URI: str = Field(min_length=1, alias="GOOGLE_REDIRECT_URI")
@@ -58,6 +60,7 @@ class Settings(BaseSettings, metaclass=Singleton):
         default=604800, gt=0, alias="SESSION_LIFETIME_SECONDS"
     )
 
+    # LLM
     LLM_PROVIDER: Literal["openai", "ollama"] = Field(alias="LLM_PROVIDER")
     TOP_K: int = Field(default=5, gt=0, alias="TOP_K")
 
@@ -136,6 +139,9 @@ redis_client: redis.Redis = redis.Redis(
 # Defaults
 CONNECTION: str = f"postgresql+psycopg://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
 PROCRASTINATE_CONNECTION: str = f"postgresql://postgres:{settings.POSTGRESQL_PWD}@{settings.POSTGRESQL_HOST}:{settings.POSTGRESQL_PORT}/{settings.POSTGRESQL_DB_NAME}"
+CHUNK_SIZE: int = 1000
+CHUNK_OVERLAP: int = 200
+EMBED_BATCH_SIZE: int = 32
 
 # update this based on model used and its cost.
 MODEL_COST_PER_MILLION_TOKENS: dict[str, dict[str, float]] = {

@@ -6,6 +6,7 @@ from src.core.constants import CONNECTION
 from src.models.base import Base
 from src.models.auth import OAuthIdentity, UserSession  # noqa: F401
 from src.models.book import Book  # noqa: F401
+from src.models.job import IngestionJob  # noqa: F401
 from src.models.user import User  # noqa: F401
 
 # this is the Alembic Config object, which provides

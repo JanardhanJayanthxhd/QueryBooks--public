@@ -48,6 +48,14 @@ Run these commands from the `backend` directory.
    uv run uvicorn src.api.main:app --host 0.0.0.0 --port 5002 --reload
    ```
 
+Apply the Procrastinate queue schema once, then start a worker in another terminal.
+The API and worker must use the same PostgreSQL database and `STORAGE_DIR`:
+
+```powershell
+uv run python -m procrastinate --app=src.api.main.procrastinate_app schema --apply
+uv run python -m procrastinate --app=src.api.main.procrastinate_app worker
+```
+
 The API is available at `http://localhost:5002`; interactive OpenAPI docs are at `http://localhost:5002/docs`.
 
 ## Tests
@@ -76,7 +84,7 @@ flowchart LR
 
     subgraph Services["2. Services"]
         S1["UserService<br/>AuthService"]
-        S2["BookService<br/>DataService<br/>background ingestion"]
+        S2["BookService<br/>DataService<br/>queue-backed ingestion"]
         S3["AI service<br/>rewrite, retrieve, answer<br/>chat cache"]
     end
 
@@ -115,26 +123,30 @@ sequenceDiagram
     participant API as books.py
     participant BS as BookService
     participant DB as PostgreSQL
-    participant BG as Background task
+    participant Q as PostgreSQL job queue
+    participant W as Ingestion worker
     participant DS as DataService
     participant EM as Embedding model
 
     U->>FE: Choose a PDF
     FE->>API: POST /books (multipart)
     API->>API: Check .pdf extension, hash the bytes
+    API->>API: Store PDF in STORAGE_DIR
     API->>BS: create_processing_book
     BS->>DB: Insert book (status processing)
+    API->>DB: Insert ingestion job (status queued)
+    API->>Q: Enqueue job_id
     alt Same file already in this user's library
         BS-->>FE: 409 Conflict
     else New file
         API-->>FE: 202 Accepted (book_id, status processing)
-        API->>BG: Schedule process_book_ingestion
-        par Background ingestion
-            BG->>DS: add_pdf_as_embedding
-            DS->>DS: Extract text, split into chunks
-            DS->>EM: Embed chunks
-            DS->>DB: Store vectors (user_id, book_id, page)
-            BG->>DB: Set status ready, or failed on error
+        par Queue ingestion
+            Q->>W: Deliver job_id
+            W->>DB: Claim job and check cancellation
+            W->>DS: Load PDF, extract pages, split into chunks
+            W->>EM: Embed chunks in batches
+            W->>DB: Store vectors (user_id, book_id, page)
+            W->>DB: Set status ready and job completed
         and Frontend polling
             loop While status is processing
                 FE->>API: GET /books/id

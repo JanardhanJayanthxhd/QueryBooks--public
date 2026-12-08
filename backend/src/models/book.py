@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     DateTime,
@@ -10,15 +11,19 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.models.base import Base
+
+if TYPE_CHECKING:
+    from src.models.job import IngestionJob
 
 
 class BookUploadStatus(str, enum.Enum):
     PROCESSING = "processing"
     READY = "ready"
     FAILED = "failed"
+    DELETING = "deleting"
 
 
 class Book(Base):
@@ -33,6 +38,7 @@ class Book(Base):
     )
     title: Mapped[str] = mapped_column(String, nullable=False)
     original_filename: Mapped[str] = mapped_column(String, nullable=False)
+    file_path: Mapped[str | None] = mapped_column(String, nullable=True)
     file_hash: Mapped[str] = mapped_column(String, nullable=False)
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     chunk_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -41,4 +47,11 @@ class Book(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    # Relationships cascade deletes at DB/ORM level as a backstop alongside explicit cleanup_book
+    jobs: Mapped[list["IngestionJob"]] = relationship(
+        back_populates="book",
+        cascade="all, delete-orphan",
+        order_by="desc(IngestionJob.updated_at)",
     )

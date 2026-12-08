@@ -1,3 +1,5 @@
+import json
+
 import psycopg
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -69,19 +71,24 @@ class DataRepository(AbstractDataRepo):
         """Append parsed LangChain documents to the vector store."""
         self.vector_store.add_documents(documents)
 
-    def delete_documents_by_book_id(self, book_id: int, user_id: int) -> None:
+    def delete_documents_by_book_id(
+        self, book_id: int, user_id: int | None = None
+    ) -> None:
         """Delete all vector chunks associated with a book for a user."""
         pg_connection = self.__connection.replace(
             "postgresql+psycopg://", "postgresql://"
         )
         try:
             with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
+                metadata_filter = {"book_id": book_id}
+                if user_id is not None:
+                    metadata_filter["user_id"] = user_id
                 cur.execute(
                     """
                     DELETE FROM langchain_pg_embedding e
                     WHERE e.cmetadata @> %s::jsonb
                     """,
-                    (f'{{"book_id": {book_id}, "user_id": {user_id}}}',),
+                    (json.dumps(metadata_filter),),
                 )
                 conn.commit()
         except Exception:

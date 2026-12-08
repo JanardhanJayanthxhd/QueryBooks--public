@@ -34,6 +34,7 @@ def test_db_engine():
 
     import src.models.auth  # noqa: F401
     import src.models.book  # noqa: F401
+    import src.models.job  # noqa: F401
     import src.models.user  # noqa: F401
     from src.models.base import Base
 

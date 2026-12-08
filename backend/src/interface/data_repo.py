@@ -1,11 +1,18 @@
 from abc import ABC, abstractmethod
 
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
 
 class AbstractDataRepo(ABC):
     """Abstract base class for vector data repository operations.
 
     Defines the contract for storing and indexing vectorized documents.
     """
+
+    @property
+    @abstractmethod
+    def text_splitter(self) -> RecursiveCharacterTextSplitter:
+        """Create the configured document chunker."""
 
     @abstractmethod
     def add_documents(self, documents: list) -> None:
@@ -20,7 +27,9 @@ class AbstractDataRepo(ABC):
         """Check whether a document hash already exists for a user in the vector store."""
 
     @abstractmethod
-    def delete_documents_by_book_id(self, book_id: int, user_id: int) -> None:
+    def delete_documents_by_book_id(
+        self, book_id: int, user_id: int | None = None
+    ) -> None:
         """Delete all vector chunks associated with a book for a user."""
 
     @abstractmethod
