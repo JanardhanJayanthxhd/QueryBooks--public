@@ -9,7 +9,7 @@ docker compose --env-file backend/.env up --build
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:5002
 
-> `compose.yaml` overrides `POSTGRESQL_HOST=db`, `POSTGRESQL_PORT=5432`, `REDIS_HOST=redis`, and `REDIS_PORT=6379` inside the backend container so your local `.env` works in both local and Docker Compose runs.
+> `compose.yaml` runs `migrate` (Alembic + Procrastinate schema init), `backend`, `worker` (Procrastinate background worker), `frontend`, `db`, and `redis`, overriding `POSTGRESQL_HOST=db`, `POSTGRESQL_PORT=5432`, `REDIS_HOST=redis`, `REDIS_PORT=6379`, and `STORAGE_DIR=/app/storage` (shared via the `storage-data` volume between `backend` and `worker`).
 
 ### Building individual images
 

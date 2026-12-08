@@ -41,6 +41,9 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Copy the source code into the container.
 COPY --chown=appuser:appuser . .
 
+# Ensure the shared PDF storage mount point exists and is writable by appuser.
+RUN mkdir -p /app/storage && chown -R appuser:appuser /app/storage
+
 # Switch to the non-privileged user to run the application.
 USER appuser
 

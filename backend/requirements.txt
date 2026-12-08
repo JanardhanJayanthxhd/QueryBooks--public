@@ -10,6 +10,7 @@ anthropic==0.73.0
 anyio==4.13.0
 argon2-cffi==25.1.0
 argon2-cffi-bindings==25.1.0
+asgiref==3.13.0
 asyncpg==0.31.0
 attrs==26.1.0
 authlib==1.6.9
@@ -27,6 +28,7 @@ charset-normalizer==3.4.6
 chromadb==1.3.5
 click==8.3.1
 colorama==0.4.6
+croniter==7.0.0
 cryptography==46.0.6
 cyclopts==4.10.1
 dataclasses-json==0.6.7
@@ -67,6 +69,7 @@ idna==3.11
 importlib-metadata==8.7.1
 importlib-resources==6.5.2
 iniconfig==2.3.0
+itsdangerous==2.2.0
 jaraco-classes==3.4.0
 jaraco-context==6.1.2
 jaraco-functools==4.4.0
@@ -130,6 +133,7 @@ platformdirs==4.9.4
 pluggy==1.6.0
 posthog==5.4.0
 pre-commit==4.5.0
+procrastinate==3.12.0
 propcache==0.4.1
 protobuf==6.33.6
 psutil==7.2.2
@@ -163,9 +167,9 @@ python-multipart==0.0.22
 pytokens==0.4.1
 pytz==2026.1.post1
 pywin32==311; sys_platform == "win32"
-pywin32-ctypes==0.2.3
+pywin32-ctypes==0.2.3 ; sys_platform == 'win32'
 pyyaml==6.0.3
-redis==5.2.1
+redis==8.2.0
 referencing==0.37.0
 regex==2026.4.4
 requests==2.33.0
@@ -181,7 +185,6 @@ shellingham==1.5.4
 six==1.17.0
 smmap==5.0.3
 sniffio==1.3.1
-soupsieve==2.8.3
 sqlalchemy==2.0.48
 sse-starlette==3.3.4
 starlette==0.50.0

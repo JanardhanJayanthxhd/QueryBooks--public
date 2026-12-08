@@ -350,6 +350,7 @@ backend/
 │   │   ├── __init__.py                                            # Workers package initializer
 │   │   ├── deletion_worker.py                                     # Procrastinate task for cleaning up vectors, cache, PDFs, and rows
 │   │   ├── ingestion_worker.py                                    # Procrastinate task for batch PDF chunking and embedding
+│   │   ├── init_schema.py                                         # Container startup initializer for Alembic and Procrastinate schemas
 │   │   ├── queue.py                                               # Shared Procrastinate App and PsycopgConnector instance
 │   │   └── utility.py                                             # Sync DB state-machine helpers for ingestion and cleanup workers
 │   └── __init__.py                                                # Source package initializer

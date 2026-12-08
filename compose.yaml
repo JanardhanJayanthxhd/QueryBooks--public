@@ -1,4 +1,23 @@
 services:
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - ./backend/.env
+    environment:
+      POSTGRESQL_HOST: db
+      POSTGRESQL_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    command: ["python", "-m", "src.workers.init_schema"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -10,8 +29,55 @@ services:
       POSTGRESQL_PORT: "5432"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      STORAGE_DIR: /app/storage
+    volumes:
+      - storage-data:/app/storage
     ports:
       - "5002:5002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - ./backend/.env
+    environment:
+      POSTGRESQL_HOST: db
+      POSTGRESQL_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      STORAGE_DIR: /app/storage
+    volumes:
+      - storage-data:/app/storage
+    command:
+      [
+        "python",
+        "-m",
+        "procrastinate",
+        "--app=src.api.main.procrastinate_app",
+        "worker",
+      ]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -19,6 +85,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
 
   frontend:
     build:
@@ -29,7 +98,8 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   db:
     image: pgvector/pgvector:pg17
@@ -66,3 +136,4 @@ services:
 volumes:
   db-data:
   redis-data:
+  storage-data:
