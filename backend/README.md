@@ -340,8 +340,7 @@ backend/
 │   │   ├── base_ai_service.py                                     # Base RAG orchestration: rewrite, retrieve, and answer for per-book chat
 │   │   ├── book_service.py                                        # Book creation, listing, renaming, and cancellation-aware deletion
 │   │   ├── cache_service.py                                       # Redis chat response caching and key invalidation service
-│   │   ├── data_service.py                                        # PDF chunking, deduplication, embedding counting, and vector store service
-│   │   ├── data_utility.py                                        # PyMuPDF text extraction and LangChain Document builder
+│   │   ├── data_service.py                                        # Queued PDF processing, embedding counts, and vector store service
 │   │   ├── job_service.py                                         # Business logic for creating ingestion jobs
 │   │   ├── local_ai_service.py                                    # Ollama-backed AI chat service implementation
 │   │   ├── openai_service.py                                      # OpenAI-backed AI chat service with token cost logging

@@ -98,7 +98,7 @@ graph TD
         R_user["/user — Register / Login"]
         R_ai["/ai — Direct LLM Query"]
         R_chat["/chat — RAG Chat"]
-        R_data["/data — Upload Documents"]
+        R_books["/books — Book and upload APIs"]
     end
 
     subgraph Core ["Core Internals"]
@@ -114,7 +114,7 @@ graph TD
     Client --> R_user
     Client --> R_ai
     Client --> R_chat
-    Client --> R_data
+    Client --> R_books
 
     R_user --> DB
     R_ai --> LLM
@@ -122,8 +122,9 @@ graph TD
     R_chat --> Cache --> DB
     R_chat --> VDB --> DB
     R_chat --> LLM
-    R_data --> JWT --> DB
-    R_data --> Embed --> VDB
+    R_books --> JWT --> DB
+    R_books --> Queue[Procrastinate] --> Worker[Ingestion worker]
+    Worker --> Embed --> VDB
 ```
 
 ---
@@ -285,39 +286,15 @@ graph LR
 
 ---
 
-### POST `/data/upload_pdf`  *(requires auth)*
+### POST `/books`  *(requires auth)*
 
-Processes a PDF file into vector embeddings. Duplicate detection prevents re-embedding the same file.
-
-```mermaid
-flowchart TD
-    A[POST /data/upload_pdf<br/>multipart PDF file] --> B[Authenticate JWT]
-    B --> C{Token valid?}
-    C -- No --> Z[401 Unauthorized]
-    C -- Yes --> D{File extension<br/>= .pdf?}
-    D -- No --> Y[415 Unsupported Media Type]
-    D -- Yes --> E[SHA-256 hash<br/>of file bytes]
-    E --> F{Hash exists in<br/>langchain_pg_embedding?}
-    F -- Yes --> X[Return: already exists]
-    F -- No --> G[Extract text<br/>PyMuPDF loader]
-    G --> H[Split into chunks<br/>size=1000, overlap=200]
-    H --> I[Attach metadata<br/>source, hash, user_id]
-    I --> J[Generate embeddings<br/>text-embedding-3-large]
-    J --> K[Store in PGVector<br/>langchain_pg_embedding]
-    K --> L[Return success]
-```
-
-**Internals used:**
-- `database_utility.check_existing_hash()` — raw SQL query on `langchain_pg_embedding.cmetadata`
-- `database_utility.get_documents_from_file_content()` — reads bytes with `PyMuPDFLoader`, attaches `source`, `hash`, and `user_id` metadata to chunks
-- `RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)`
-- `PGVector.aadd_documents()` — async embedding + storage
+Accepts a PDF and returns `202 Accepted` after storing the file, creating a book and ingestion job, and queueing the `ingest_book` task. The worker parses and chunks the stored PDF, writes embeddings in batches, then updates the book and job status. Use `GET /books` or `GET /books/{book_id}` to read ingestion status and progress.
 
 ---
 
 ## Authentication Flow
 
-Shared by `/chat` and `/data/*` endpoints.
+Shared by `/chat` and `/books/*` endpoints.
 
 ```mermaid
 sequenceDiagram
@@ -378,4 +355,4 @@ erDiagram
     langchain_pg_collection ||--o{ langchain_pg_embedding : "contains"
 ```
 
-> `langchain_pg_embedding.cmetadata` stores `{ user_id, source, hash }` — this is what filters retrieval per user and enables deduplication.
+> `langchain_pg_embedding.cmetadata` stores book and user metadata for retrieval. Duplicate uploads are detected using the file hash stored on the user's `Book` record.

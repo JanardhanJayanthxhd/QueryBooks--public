@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from src.api.routes import auth, books, chat, data, user
+from src.api.routes import auth, books, chat, user
 from src.core.config import lifespan
 from src.core.constants import settings
 from src.core.database import get_db
@@ -22,7 +22,6 @@ app = FastAPI(lifespan=lifespan)
 
 app.include_router(auth.auth)
 app.include_router(user.user)
-app.include_router(data.data)
 app.include_router(books.books)
 app.include_router(chat.chat)
 

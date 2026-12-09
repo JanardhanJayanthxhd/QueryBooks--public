@@ -16,7 +16,7 @@ class DataRepository(AbstractDataRepo):
     """Handles persistent data and embedding interactions for the RAG platform.
 
     Abstracts interactions with standard vector databases, managing connections,
-    chunking documents, checking deduplication hashes, and committing vectors.
+    chunking documents, and storing and counting vectors.
     """
 
     def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200) -> None:
@@ -44,28 +44,6 @@ class DataRepository(AbstractDataRepo):
             length_function=len,
             separators=["\n\n", "\n", " ", ""],
         )
-
-    def check_existing_hash(self, hash: str, user_id: int) -> bool:
-        """Check whether a document hash already exists for a user in the vector store."""
-        pg_connection = self.__connection.replace(
-            "postgresql+psycopg://", "postgresql://"
-        )
-        try:
-            with psycopg.connect(pg_connection) as conn, conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT e.id
-                    FROM langchain_pg_embedding e
-                    WHERE e.cmetadata->>'hash' = %s
-                      AND (e.cmetadata->>'user_id')::int = %s
-                    """,
-                    (hash, user_id),
-                )
-                results = cur.fetchall()
-                return len(results) > 0
-        except Exception:
-            logger.exception("Error while checking existing hash")
-            return False
 
     def add_documents(self, documents: list[Document]):
         """Append parsed LangChain documents to the vector store."""

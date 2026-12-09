@@ -23,10 +23,6 @@ class AbstractDataRepo(ABC):
         """
 
     @abstractmethod
-    def check_existing_hash(self, hash: str, user_id: int) -> bool:
-        """Check whether a document hash already exists for a user in the vector store."""
-
-    @abstractmethod
     def delete_documents_by_book_id(
         self, book_id: int, user_id: int | None = None
     ) -> None:

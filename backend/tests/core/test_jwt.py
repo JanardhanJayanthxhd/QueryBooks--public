@@ -231,39 +231,6 @@ class TestJWTIntegration:
 
         assert response.status_code == 401
 
-    def test_multiple_endpoints_with_same_token(self, client, auth_headers):
-        """Test that same token works across multiple endpoints"""
-        # Try data upload endpoint
-        from io import BytesIO
-        from unittest.mock import MagicMock
-
-        from src.api.main import app
-        from src.api.routes.chat import get_cache_service
-        from src.api.routes.data import get_data_service
-        from src.factory import get_ai_service
-
-        mock_data_svc = MagicMock()
-        mock_data_svc.add_pdf_as_embedding.return_value = "File - test.pdf - added successfully"
-        app.dependency_overrides[get_data_service] = lambda: mock_data_svc
-
-        mock_cache_svc = MagicMock()
-        mock_cache_svc.get_cached_response.return_value = "cached response"
-        app.dependency_overrides[get_cache_service] = lambda: mock_cache_svc
-        app.dependency_overrides[get_ai_service] = lambda: MagicMock()
-
-        files = {"file": ("test.pdf", BytesIO(b"%PDF"), "application/pdf")}
-        response1 = client.post("/data/upload_pdf", files=files, headers=auth_headers)
-
-        # Try chat endpoint
-        query_data = {"query": "test"}
-        response2 = client.post("/chat", json=query_data, headers=auth_headers)
-
-        # Both should authenticate successfully
-        assert response1.status_code != 401
-        assert response2.status_code != 401
-        assert response1.status_code == 200
-        assert response2.status_code == 200
-
     def test_token_after_user_data_change(self, client, test_user, test_db_session):
         """Test that token remains valid even after user data changes"""
         from unittest.mock import MagicMock

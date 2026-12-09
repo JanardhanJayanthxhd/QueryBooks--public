@@ -23,11 +23,6 @@ def add_commit_refresh_db(object: Base, db: Session):
     db.refresh(object)
 
 
-def add_commit_db(object: Base, db: Session):
-    db.add(object)
-    db.commit()
-
-
 def log_then_raise_unauthorized_error(message: str) -> None:
     """Logs an error message and raises an HTTP 401 Unauthorized exception.
 
