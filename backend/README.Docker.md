@@ -1,6 +1,6 @@
 ### Building and running your application
 
-Make sure `backend/.env` is configured (copy from `backend/.env.example`), then run from the repository root:
+Make sure `backend/.env` and `frontend/.env` are configured (copy from their respective `.env.example` files), then run from the repository root:
 
 ```sh
 docker compose --env-file backend/.env up --build
@@ -14,7 +14,9 @@ docker compose --env-file backend/.env up --build
 ### Building individual images
 
 - Backend: `docker build -t querybooks-backend ./backend`
-- Frontend: `docker build --build-arg VITE_BACKEND_URL=http://localhost:5002 -t querybooks-frontend ./frontend`
+- Frontend: `docker build -t querybooks-frontend ./frontend`
+
+The frontend Docker build reads `VITE_BACKEND_URL` from `frontend/.env`. Vite embeds this value in the generated browser assets, so it is public configuration, not a secret.
 
 If your cloud uses a different CPU architecture than your development machine (e.g., Apple Silicon vs. `amd64`), pass `--platform=linux/amd64` to `docker build`.
 

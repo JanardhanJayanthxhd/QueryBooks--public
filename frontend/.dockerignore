@@ -4,6 +4,7 @@
 **/.vscode
 **/.env
 **/.env.*
+!.env
 **/Dockerfile*
 **/docker-compose*
 **/compose.y*ml

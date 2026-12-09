@@ -18,6 +18,9 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+# Install uv to sync the locked project dependencies.
+RUN python -m pip install --no-cache-dir uv
+
 # Create a non-privileged user that the app will run under.
 # See https://docs.docker.com/go/dockerfile-user-best-practices/
 ARG UID=10001
@@ -30,13 +33,11 @@ RUN adduser \
     --uid "${UID}" \
     appuser
 
-# Download dependencies as a separate step to take advantage of Docker's caching.
-# Leverage a cache mount to /root/.cache/pip to speed up subsequent builds.
-# Leverage a bind mount to requirements.txt to avoid having to copy them into
-# into this layer.
-RUN --mount=type=cache,target=/root/.cache/pip \
-    --mount=type=bind,source=requirements.txt,target=requirements.txt \
-    python -m pip install -r requirements.txt
+# Sync locked dependencies before copying the source to preserve Docker caching.
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+ENV PATH="/app/.venv/bin:${PATH}"
 
 # Copy the source code into the container.
 COPY --chown=appuser:appuser . .

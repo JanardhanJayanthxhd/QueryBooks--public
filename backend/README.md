@@ -385,6 +385,6 @@ backend/
 ├── pyproject.toml                                                 # Python project metadata, dependencies, and Ruff config
 ├── README.Docker.md                                               # Docker Compose and image build instructions
 ├── README.md                                                      # Backend setup and architecture guide
-├── requirements.txt                                               # Exported pip dependency lock list for Docker builds
-└── uv.lock                                                        # Locked dependency graph managed by uv
+├── requirements.txt                                               # Exported dependency list for pip-based workflows
+└── uv.lock                                                        # Locked dependency graph used by uv and Docker builds
 ```

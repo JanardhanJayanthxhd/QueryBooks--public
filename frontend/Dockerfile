@@ -10,9 +10,6 @@ RUN npm ci
 
 COPY . .
 
-ARG VITE_BACKEND_URL=http://localhost:5002
-ENV VITE_BACKEND_URL=${VITE_BACKEND_URL}
-
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
